@@ -129,5 +129,14 @@ class BulkProductRow(BaseModel):
         return [_norm_unit(u, "box") for u in v]
 
 
+class DispatchMeta(BaseModel):
+    """Paper that came with the truck. All three may be blank."""
+
+    supplierName: str = Field(default="", max_length=80)
+    challanNo: str = Field(default="", max_length=40)
+    vehicleNo: str = Field(default="", max_length=32)
+
+
 class BulkImportRequest(BaseModel):
     rows: List[BulkProductRow] = Field(..., min_length=1)
+    dispatch: Optional[DispatchMeta] = None

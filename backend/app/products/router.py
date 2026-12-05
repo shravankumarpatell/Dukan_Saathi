@@ -1,5 +1,6 @@
 """Product API routes — CRUD, bulk import."""
 
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends
@@ -19,14 +20,16 @@ from app.common.uom import (
 )
 from app.db import get_session
 from app.dependencies import AuthenticatedUser, get_current_user
-from app.orm import Product
+from app.orm import Dispatch, DispatchLine, Product
 from app.persist import money, parse_uuid, product_dict, shop_uuid
 from app.products.models import (
     BulkImportRequest,
+    DispatchMeta,
     ProductCreate,
     ProductResponse,
     ProductUpdate,
 )
+from app.genai.stock_extract import normalize_vehicle_no
 from app.shops.router import _get_or_create_shop
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -219,21 +222,19 @@ async def delete_product(
     await session.delete(product)
 
 
-@router.post("/bulk", response_model=List[ProductResponse], status_code=201)
-async def bulk_import(
-    body: BulkImportRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session),
-):
-    """Bulk import products — matches existing by code/name, creates new ones otherwise."""
-    shop = await _get_or_create_shop(session, user)
+async def receive_stock_batch(session, shop, rows, dispatch_meta: Optional[DispatchMeta] = None):
+    """Add qty onto matching products, or create them. Optionally write one dispatch.
+
+    Caller owns the transaction. The dispatch is flushed so its id can be linked.
+    Returns (dispatch or None, products in row order).
+    """
     existing_rows = (
         await session.execute(select(Product).where(Product.shop_id == shop.id))
     ).scalars().all()
     existing = {p.id: p for p in existing_rows}
-    results = []
+    received = []
 
-    for row in body.rows:
+    for row in rows:
         matched: Optional[Product] = None
         for product in existing.values():
             if row.code and (product.code or "").lower() == row.code.lower():
@@ -260,7 +261,7 @@ async def bulk_import(
                 patch["allowedUnits"] = row.allowedUnits
             _normalize_unit_fields(patch, product_dict(matched))
             _apply_fields(matched, patch)
-            results.append(matched)
+            received.append(matched)
         else:
             new_data = {
                 "name": row.name,
@@ -282,7 +283,43 @@ async def bulk_import(
             session.add(product)
             await session.flush()
             existing[product.id] = product
-            results.append(product)
+            received.append(product)
 
+    dispatch = None
+    if dispatch_meta is not None:
+        dispatch = Dispatch(
+            shop_id=shop.id,
+            supplier_name=(dispatch_meta.supplierName or "").strip()[:80],
+            challan_no=(dispatch_meta.challanNo or "").strip()[:40],
+            vehicle_no=normalize_vehicle_no(dispatch_meta.vehicleNo or ""),
+            date=datetime.now(timezone.utc),
+        )
+        for idx, product in enumerate(received):
+            row = rows[idx]
+            dispatch.lines.append(
+                DispatchLine(
+                    shop_id=shop.id,
+                    product_id=product.id,
+                    line_no=idx,
+                    name=product.name or "",
+                    size=product.size or "",
+                    unit=product.unit or "box",
+                    qty=row.qty or 0,
+                )
+            )
+        session.add(dispatch)
+        await session.flush()
+    return dispatch, received
+
+
+@router.post("/bulk", response_model=List[ProductResponse], status_code=201)
+async def bulk_import(
+    body: BulkImportRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Bulk import products — matches existing by code/name, creates new ones otherwise."""
+    shop = await _get_or_create_shop(session, user)
+    _dispatch, received = await receive_stock_batch(session, shop, body.rows, body.dispatch)
     await session.flush()
-    return [_to_response(p) for p in results]
+    return [_to_response(p) for p in received]

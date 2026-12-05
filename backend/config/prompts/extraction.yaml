@@ -4,8 +4,14 @@ system: |
 instructions: |
   Extract every product line from the attached file and any SHEET TEXT into the structured schema.
   One output row per product line. Never merge two products. Never split one product into two.
-  Ignore letterheads, party/GSTIN/address blocks, invoice numbers, dates, HSN-only lines, empty rows,
-  subtotals, grand totals, GST/CGST/SGST/IGST, round-off, and "amount in words".
+  Do not turn letterheads, party/GSTIN/address blocks, invoice numbers, dates, HSN-only lines, empty rows,
+  subtotals, grand totals, GST/CGST/SGST/IGST, round-off, or "amount in words" into product rows.
+  Also fill the document header, separate from the product rows.
+  supplierLabeled is true only when a label printed on the sheet says Supplier, From, Consignor, or Seller. A party name under SALE, To, M/s, Buyer, Bill to, or Consignee is the shop the goods are sold to, not the supplier. A name with no such supplier label does not make supplierLabeled true.
+  When supplierLabeled is true, supplierName is that labeled party. When it is false, leave supplierName empty. Do not put the buyer or the shop name there. The brand still goes on each row's company field.
+  challanLabeled is true only when a number is printed beside a label that says Challan, Challan No, or Delivery Challan.
+  When challanLabeled is true, challanNo is only that number. When it is false, leave challanNo empty. Invoice no, bill no, order no, GSTIN, phone, lot, and any other number are not a challan. Never copy them into challanNo.
+  vehicleNo is the vehicle, truck, or lorry number as letters and digits only, with no spaces or hyphens, like RJ19GE8363. Leave it empty when no vehicle is printed.
   Tiles, flooring, wall tiles, and planks use unit box when the sheet shows boxes/cartons.
   Size must be one of: {tile_sizes}.
   Never write a bare 2x2 or 12x18 without ft or in. Map 2x2 or 600x600 to 2x2 ft, 12x18 or 300x450 to 12x18 in, and 60x120 or 60*120 to 2x4 ft.
@@ -23,7 +29,8 @@ instructions: |
   If the sheet has one brand in the letterhead or table header (for example PRIME VISTA, AVENGER, ALFANSO, SATYAM CERAMIC), copy it onto every row's company field. Leave company empty only when no brand is on the sheet. Never invent codes.
 
 constraints:
-  - Extract only what is visible. Never invent names, codes, quantities, or prices.
+  - Extract only what is visible. Never invent names, codes, quantities, prices, supplier, challan, or vehicle.
+  - challanNo stays empty unless the label itself says Challan. Do not use any other number.
   - Never guess selling price. Do not output prices.
   - qty is the printed count (boxes, pieces, m, bag). Never use area or line amount as qty.
   - Skip totals, tax rows, and headers.

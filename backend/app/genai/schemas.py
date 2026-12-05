@@ -26,13 +26,39 @@ class StockExtractRow(BaseModel):
 
 class StockExtractResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
+    supplierLabeled: bool = Field(
+        default=False,
+        description="True only when a Supplier, From, Consignor, or Seller label is printed. To, Buyer, Bill to, and Consignee do not count.",
+    )
+    supplierName: str = Field(
+        default="",
+        description="The party next to that supplier label. Empty when supplierLabeled is false. Never the buyer.",
+    )
+    challanLabeled: bool = Field(
+        default=False,
+        description="True only when the number is printed next to a Challan, Challan No, or Delivery Challan label.",
+    )
+    challanNo: str = Field(
+        default="",
+        description="The number next to the Challan label. Empty when challanLabeled is false. Never an invoice, bill, order, GST, or phone number.",
+    )
+    vehicleNo: str = Field(
+        default="",
+        description="Vehicle number as letters and digits only, no spaces or hyphens, like RJ19GE8363. Empty when none is printed.",
+    )
     rows: List[StockExtractRow] = Field(default_factory=list, description="Extracted product lines")
 
 
 class PurchaseExtractLine(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    name: str = Field(default="", description="Item name printed on the supplier invoice")
-    qty: float = Field(default=0, description="Quantity printed on that line")
+    name: str = Field(default="", description="Design or product name printed on that line")
+    code: str = Field(default="", description="Product code or SKU if visible")
+    company: str = Field(default="", description="Brand or company. Copy the letterhead brand onto every row when the table has no company column")
+    size: str = Field(default="", description="Tile size such as 2x2 ft, or empty for sanitary")
+    unit: str = Field(default="box", description="box, piece, sqft, sqm, mtr, ft, kg, bag, pack, set")
+    category: str = Field(default="", description="tiles, sanitaryware, plumbing_construction, tile_installation, or empty")
+    piecesPerBox: int = Field(default=1, description="Tiles in one box; 1 for a single piece")
+    qty: float = Field(default=0, description="Quantity printed on that line, in the printed unit")
     rate: float = Field(default=0, description="Rate per unit, before GST when GST is shown separately")
 
 
@@ -40,8 +66,9 @@ class PurchaseExtractResult(BaseModel):
     """Draft only. The shopkeeper checks the numbers before any money is saved."""
 
     model_config = ConfigDict(extra="ignore")
-    supplierName: str = Field(default="", description="Seller / supplier name on the invoice")
-    supplierBillNo: str = Field(default="", description="Supplier's own invoice number")
+    supplierName: str = Field(default="", description="Seller name. Empty when the only party is the buyer shop")
+    supplierBillNo: str = Field(default="", description="Supplier's own invoice or bill number, not a challan")
+    vehicleNo: str = Field(default="", description="Vehicle number as letters and digits only, like RJ19GE8363")
     gstRate: float = Field(default=0, description="GST percent if printed separately, else 0")
     lines: List[PurchaseExtractLine] = Field(default_factory=list)
 

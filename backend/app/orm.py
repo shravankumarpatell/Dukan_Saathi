@@ -14,6 +14,7 @@ from sqlalchemy import (
     Index,
     Integer,
     JSON,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -60,6 +61,7 @@ class Shop(Base):
     products: Mapped[list["Product"]] = relationship(back_populates="shop")
     customers: Mapped[list["Customer"]] = relationship(back_populates="shop")
     invoices: Mapped[list["Invoice"]] = relationship(back_populates="shop")
+    dispatches: Mapped[list["Dispatch"]] = relationship(back_populates="shop")
 
 
 class Product(Base):
@@ -257,6 +259,93 @@ class StockLedger(Base):
         Uuid, ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True
     )
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Dispatch(Base):
+    """One Add Stock batch: the truck paper that actually increased stock."""
+
+    __tablename__ = "dispatches"
+    __table_args__ = (
+        Index("dispatches_shop_date_idx", "shop_id", "date"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    shop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("shops.id", ondelete="CASCADE"))
+    supplier_name: Mapped[str] = mapped_column(Text, default="")
+    challan_no: Mapped[str] = mapped_column(Text, default="")
+    vehicle_no: Mapped[str] = mapped_column(Text, default="")
+    date: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    shop: Mapped[Shop] = relationship(back_populates="dispatches")
+    lines: Mapped[list["DispatchLine"]] = relationship(
+        back_populates="dispatch",
+        cascade="all, delete-orphan",
+        order_by="DispatchLine.line_no",
+    )
+    links: Mapped[list["PurchaseDispatch"]] = relationship(
+        back_populates="dispatch",
+        cascade="all, delete-orphan",
+    )
+
+
+class DispatchLine(Base):
+    __tablename__ = "dispatch_lines"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    shop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("shops.id", ondelete="CASCADE"))
+    dispatch_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("dispatches.id", ondelete="CASCADE")
+    )
+    product_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("products.id", ondelete="SET NULL"), nullable=True
+    )
+    line_no: Mapped[int] = mapped_column(Integer, default=0)
+    name: Mapped[str] = mapped_column(Text, default="")
+    size: Mapped[str] = mapped_column(Text, default="")
+    unit: Mapped[str] = mapped_column(Text, default="box")
+    qty: Mapped[float] = mapped_column(Numeric(12, 4), default=0)
+
+    dispatch: Mapped[Dispatch] = relationship(back_populates="lines")
+
+
+class PurchaseDispatch(Base):
+    """A purchase bill can cover many dispatches, and one dispatch can sit on many bills."""
+
+    __tablename__ = "purchase_dispatches"
+    __table_args__ = (
+        UniqueConstraint("invoice_id", "dispatch_id", name="purchase_dispatches_pair_key"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    shop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("shops.id", ondelete="CASCADE"))
+    invoice_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("invoices.id", ondelete="CASCADE")
+    )
+    dispatch_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("dispatches.id", ondelete="CASCADE")
+    )
+
+    invoice: Mapped[Invoice] = relationship()
+    dispatch: Mapped[Dispatch] = relationship(back_populates="links")
+
+
+class PurchaseDocument(Base):
+    """The supplier's bill file. Kept off the invoice row so lists stay small."""
+
+    __tablename__ = "purchase_documents"
+    __table_args__ = (
+        UniqueConstraint("invoice_id", name="purchase_documents_invoice_key"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    shop_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("shops.id", ondelete="CASCADE"))
+    invoice_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("invoices.id", ondelete="CASCADE")
+    )
+    filename: Mapped[str] = mapped_column(Text, default="bill")
+    mime_type: Mapped[str] = mapped_column(Text, default="application/pdf")
+    byte_size: Mapped[int] = mapped_column(Integer, default=0)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class Expense(Base):

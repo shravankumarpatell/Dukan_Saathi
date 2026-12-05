@@ -177,7 +177,7 @@ const CustomerSearch = forwardRef(function CustomerSearch(
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-900">{c.name}</p>
-                  <p className="truncate text-xs text-slate-500">{[c.phone, c.isContractor ? "Contractor" : null].filter(Boolean).join(" · ") || "—"}</p>
+                  <p className="truncate text-xs text-slate-500">{[c.phone, c.kindLabel || (c.isContractor ? "Contractor" : null)].filter(Boolean).join(" · ") || "—"}</p>
                 </div>
                 <div className="shrink-0 text-right text-xs">
                   {c.totalPending > 0 && <p className="font-bold text-rose-600">Udhari {money(c.totalPending)}</p>}

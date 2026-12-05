@@ -5,6 +5,7 @@ import pytest
 
 from app.genai.schemas import StockExtractResult, StockExtractRow
 from app.genai.stock_extract import (
+    normalize_sheet_header,
     drop_non_product_rows,
     enrich_rows_from_sheet_text,
     extract_pdf_text,
@@ -14,6 +15,69 @@ from app.genai.stock_extract import (
     normalize_row,
     sheet_user_text,
 )
+
+
+def test_sheet_header_keeps_supplier_and_compacts_vehicle():
+    supplier, challan, vehicle = normalize_sheet_header(
+        "  Shree Ram Ceramic Industries Pvt. Ltd.  ",
+        " DC/2026-27/0842 ",
+        " rj 46 ua 0249 ",
+    )
+    assert supplier == "Shree Ram Ceramic Industries Pvt. Ltd."
+    assert challan == "DC/2026-27/0842"
+    assert vehicle == "RJ46UA0249"
+    assert normalize_sheet_header("", "", "RJ-19GE-8363")[2] == "RJ19GE8363"
+    assert normalize_sheet_header("", "", "Vehicle no. RJ-19GE-8363")[2] == "RJ19GE8363"
+    assert normalize_sheet_header("", "", "   ") == ("", "", "")
+
+
+def test_unlabeled_supplier_uses_brand_and_unlabeled_challan_is_dropped():
+    from app.genai.stock_extract import resolve_sheet_header
+
+    rows = [StockExtractRow(name="Antico Camel", company="ALFANSO")]
+    supplier, challan, vehicle = resolve_sheet_header(
+        "AANJANA TRADING COMPANY",
+        False,
+        "77",
+        False,
+        "RJ-19GE-8363",
+        rows,
+    )
+    assert supplier == "ALFANSO"
+    assert challan == ""
+    assert vehicle == "RJ19GE8363"
+    labeled_supplier, labeled_challan, _ = resolve_sheet_header(
+        "Shree Ram Ceramic",
+        True,
+        "DC/2026-27/0842",
+        True,
+        "",
+        rows,
+    )
+    assert labeled_supplier == "Shree Ram Ceramic"
+    assert labeled_challan == "DC/2026-27/0842"
+    buyer, kept_challan, _ = resolve_sheet_header(
+        "AANJANA TRADING COMPANY",
+        True,
+        "77",
+        True,
+        "RJ19GE8363",
+        rows,
+        shop_name="Aajana trading company",
+        sheet_text="SALE\nAANJANA TRADING COMPANY\nJEEWANA\nCHALLAN NO.: 77",
+    )
+    assert buyer == "ALFANSO"
+    assert kept_challan == "77"
+
+
+def test_blank_supplier_uses_the_only_brand_on_the_lines():
+    from app.genai.stock_extract import supplier_from_rows
+
+    rows = [StockExtractRow(name="Dura", company="Kajaria"), StockExtractRow(name="Ivory", company="Kajaria")]
+    assert supplier_from_rows("", rows) == "Kajaria"
+    assert supplier_from_rows("Shree Ram", rows) == "Shree Ram"
+    mixed = [StockExtractRow(name="Dura", company="Kajaria"), StockExtractRow(name="Basin", company="Hindware")]
+    assert supplier_from_rows("", mixed) == ""
 
 
 def test_drop_totals_and_blank_rows():
@@ -188,6 +252,11 @@ async def test_extract_stock_sends_sheet_text_and_drops_totals():
         assert "SHEET TEXT" in input_text
         assert kwargs.get("image_mime") == "application/pdf"
         return StockExtractResult(
+            supplierLabeled=True,
+            supplierName="  Kajaria Depot  ",
+            challanLabeled=True,
+            challanNo=" CH-9 ",
+            vehicleNo="rj46ua0249",
             rows=[
                 StockExtractRow(name="Kajaria Dura", code="2130", size="2x2", unit="box", qty=50),
                 StockExtractRow(name="Grand Total", qty=50),
@@ -196,10 +265,13 @@ async def test_extract_stock_sends_sheet_text_and_drops_totals():
 
     with patch("app.genai.services.LLMClient.generate_structured", new=AsyncMock(side_effect=fake_gen)), patch(
         "app.genai.services.extract_pdf_text",
-        return_value="KAJARIA\n| Name | Qty |\n| Kajaria Dura | 50 |",
+        return_value="Supplier: Kajaria Depot\nKAJARIA\n| Name | Qty |\n| Kajaria Dura | 50 |",
     ):
         result = await ExtractionService.extract_stock("AAAA", "application/pdf")
     assert len(result.rows) == 1
     assert result.rows[0].code == "2130"
     assert result.rows[0].size == "2x2 ft"
     assert result.rows[0].company == "KAJARIA"
+    assert result.supplierName == "Kajaria Depot"
+    assert result.challanNo == "CH-9"
+    assert result.vehicleNo == "RJ46UA0249"

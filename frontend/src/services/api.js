@@ -88,6 +88,7 @@ async function request(path, options = {}) {
     timeoutMs = DEFAULT_TIMEOUT_MS,
     retries: retriesOpt,
     signal: outerSignal,
+    responseType = "json",
     ...init
   } = options;
   const method = (init.method || "GET").toUpperCase();
@@ -146,6 +147,7 @@ async function request(path, options = {}) {
 
     // Handle 204 No Content
     if (res.status === 204) return null;
+    if (responseType === "blob") return await res.blob();
 
     try {
       return await res.json();
@@ -207,10 +209,12 @@ export async function transferStock(productId, qty) {
   });
 }
 
-export async function bulkImportProducts(rows) {
+export async function bulkImportProducts(rows, dispatch) {
+  const body = { rows };
+  if (dispatch) body.dispatch = dispatch;
   return request("/products/bulk", {
     method: "POST",
-    body: JSON.stringify({ rows }),
+    body: JSON.stringify(body),
   });
 }
 
@@ -302,6 +306,18 @@ export async function createPurchase(data) {
     method: "POST",
     body: JSON.stringify(data),
   });
+}
+
+export async function listDispatches() {
+  return request("/purchases/dispatches");
+}
+
+export async function getPurchaseDetail(id) {
+  return request(`/purchases/${id}`);
+}
+
+export async function getPurchaseFile(id) {
+  return request(`/purchases/${id}/file`, { responseType: "blob" });
 }
 
 /** Reads a supplier invoice into a draft. Does not save it. */

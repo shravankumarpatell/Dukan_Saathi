@@ -246,7 +246,8 @@ export function AppProvider({ children }) {
             qty: Number(r.qty) || 0,
             price: Number(r.price) || 0,
           };
-        })
+        }),
+        draft.dispatch || null,
       );
     }
 

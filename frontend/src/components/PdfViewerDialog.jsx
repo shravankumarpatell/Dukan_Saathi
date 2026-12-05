@@ -26,6 +26,7 @@ export default function PdfViewerDialog({
   title = "PDF",
   testId = "pdf-viewer-frame",
   restoreFocus = true,
+  revokeUrl = true,
 }) {
   const open = useVisibleOpen(!!url);
   const shellRef = useRef(null);
@@ -57,11 +58,11 @@ export default function PdfViewerDialog({
 
   // Revoke previous blob URL when the dialog closes or swaps documents.
   useEffect(() => {
-    if (!url || !String(url).startsWith("blob:")) return undefined;
+    if (!revokeUrl || !url || !String(url).startsWith("blob:")) return undefined;
     return () => {
       try { URL.revokeObjectURL(url); } catch { /* ignore */ }
     };
-  }, [url]);
+  }, [url, revokeUrl]);
 
   // Keep keyboard focus on the dialog shell (PDF plugins grab it on load/click).
   useEffect(() => {

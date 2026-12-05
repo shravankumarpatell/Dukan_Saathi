@@ -5,18 +5,20 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.responses import StreamingResponse
 
 from app.common.errors import UPSTREAM_TIMEOUT, AppError, ValidationError, classify_exception
 from app.common.logging import request_id_var
 from app.config import settings
-from app.db import sql_dialect
+from app.db import get_session, sql_dialect
 from app.dependencies import AuthenticatedUser, get_current_user
 from app.gemini.client import ensure_configured
 from app.genai.exceptions import ApplicationError
 from app.genai.schemas import ChatRequest, ExtractRequest, NluRequest
 from app.genai.services import ExtractionService, NluService
 from app.persist import shop_uuid
+from app.shops.router import _get_or_create_shop
 
 logger = logging.getLogger(__name__)
 
@@ -120,12 +122,18 @@ async def parse_command(
 async def extract_stock_sheet(
     body: ExtractRequest,
     user: AuthenticatedUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
 ):
     """Extract product line items from a supplier stock sheet image."""
     _ensure_gemini()
     try:
-        result = await ExtractionService.extract_stock(body.resolved_base64(), body.resolved_mime())
-        return {"rows": [r.model_dump() for r in result.rows]}
+        shop = await _get_or_create_shop(session, user)
+        result = await ExtractionService.extract_stock(
+            body.resolved_base64(),
+            body.resolved_mime(),
+            shop_name=shop.name or "",
+        )
+        return result.model_dump()
     except AppError:
         # Bad/empty file (400) or Gemini timeout (504) → AppError handler.
         raise
@@ -159,11 +167,17 @@ async def extract_stock_sheet(
 async def extract_purchase_invoice(
     body: ExtractRequest,
     user: AuthenticatedUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
 ):
     """Read a supplier invoice into a draft. Nothing is saved until the shopkeeper confirms."""
     _ensure_gemini()
     try:
-        result = await ExtractionService.extract_purchase(body.resolved_base64(), body.resolved_mime())
+        shop = await _get_or_create_shop(session, user)
+        result = await ExtractionService.extract_purchase(
+            body.resolved_base64(),
+            body.resolved_mime(),
+            shop_name=shop.name or "",
+        )
         return result.model_dump()
     except AppError:
         raise

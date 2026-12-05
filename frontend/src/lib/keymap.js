@@ -45,6 +45,8 @@ export const SCOPES = {
   HELP: "modal:help",
   DRAFT: "overlay:draft",
   CLEAR_BILL: "modal:clear-bill",
+  CLEAR_PURCHASE: "modal:clear-purchase",
+  CLEAR_STOCK: "modal:clear-stock",
 };
 
 /** Reused across pages so the same action always has the same key. */
@@ -153,7 +155,7 @@ export const SHORTCUT_GUIDE = [
       { keys: KEYS.openOriginal, label: "Open selected original invoice (Returns)" },
       { keys: KEYS.deleteRow, label: "Delete current line (New Bill: opens cart, or deletes focused cart row)" },
       { keys: KEYS.fillDown, label: "Add Stock: fill column down (Shift+click range, or from current cell)" },
-      { keys: KEYS.clearBill, label: "Clear / reset New Bill or Slab Estimate (asks for confirmation)" },
+      { keys: KEYS.clearBill, label: "Clear / reset New Bill, Add Stock, Purchase, or Slab Estimate (asks for confirmation)" },
       { keys: KEYS.sqftCalc, label: "Sq-ft calculator (Dashboard, or while adding a tile item)" },
       { keys: "arrowleft", label: "Highlight previous option (cash/online / type / settlement)" },
       { keys: "arrowright", label: "Highlight next option" },

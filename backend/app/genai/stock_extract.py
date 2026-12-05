@@ -64,6 +64,109 @@ def load_extraction_prompt(config_dir: Optional[Path] = None) -> PromptConfig:
     return settings.prompt_extraction
 
 
+def _one_line(value: str, limit: int) -> str:
+    return " ".join((value or "").split())[:limit]
+
+
+# Shop standard: state, RTO, series, number, with no spaces or hyphens (RJ19GE8363).
+_PLATE_RE = re.compile(r"[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{1,4}|\d{2}BH\d{4}[A-Z]{1,2}")
+
+
+def normalize_vehicle_no(value: str) -> str:
+    """RJ-19GE-8363 and 'rj 19 ge 8363' both become RJ19GE8363."""
+    raw = re.sub(r"[^A-Za-z0-9]", "", value or "").upper()
+    match = _PLATE_RE.search(raw)
+    return (match.group(0) if match else raw)[:32]
+
+
+def normalize_sheet_header(supplier: str = "", challan: str = "", vehicle: str = "") -> tuple[str, str, str]:
+    """Header fields from a challan. Vehicle is compacted capitals (RJ19GE8363)."""
+    return _one_line(supplier, 80), _one_line(challan, 40), normalize_vehicle_no(vehicle)
+
+
+def _party_key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (value or "").lower())
+
+
+def _edit_distance(left: str, right: str) -> int:
+    if left == right:
+        return 0
+    if not left or not right:
+        return max(len(left), len(right))
+    prev = list(range(len(right) + 1))
+    for i, ca in enumerate(left, 1):
+        cur = [i]
+        for j, cb in enumerate(right, 1):
+            ins = cur[j - 1] + 1
+            delete = prev[j] + 1
+            sub = prev[j - 1] + (ca != cb)
+            cur.append(min(ins, delete, sub))
+        prev = cur
+    return prev[-1]
+
+
+def same_party(left: str, right: str) -> bool:
+    """True when two party names are the same shop, allowing a small spelling gap."""
+    a, b = _party_key(left), _party_key(right)
+    if len(a) < 4 or len(b) < 4:
+        return False
+    if a in b or b in a:
+        return True
+    dist = _edit_distance(a, b)
+    return dist <= 2 or dist / max(len(a), len(b)) <= 0.12
+
+
+_SUPPLIER_LABEL_RE = re.compile(
+    r"\b(supplier|consignor|consigner|seller)\b|\bfrom\s*[:\-]",
+    re.IGNORECASE,
+)
+
+
+def sheet_has_supplier_label(text: str) -> bool:
+    """A real Supplier / From / Consignor / Seller label, not a party name by itself."""
+    return bool(_SUPPLIER_LABEL_RE.search(text or ""))
+
+
+def supplier_from_rows(supplier: str, rows: Sequence) -> str:
+    """When the header name is blank, use the one brand printed on every line."""
+    if supplier:
+        return supplier
+    brands: list[str] = []
+    for row in rows:
+        brand = _one_line(getattr(row, "company", "") or "", 80)
+        if brand and brand not in brands:
+            brands.append(brand)
+    if len(brands) == 1:
+        return brands[0]
+    return ""
+
+
+def resolve_sheet_header(
+    supplier: str,
+    supplier_labeled: bool,
+    challan: str,
+    challan_labeled: bool,
+    vehicle: str,
+    rows: Sequence,
+    shop_name: str = "",
+    sheet_text: str = "",
+) -> tuple[str, str, str]:
+    """Supplier is the brand when the sheet has no supplier label. Challan only if labeled Challan.
+
+    A party name that is this shop is the buyer on a sale challan, even if the model
+    calls it the supplier. The brand on the lines is the supplier then.
+    """
+    supplier, challan, vehicle = normalize_sheet_header(supplier, challan, vehicle)
+    labeled = bool(supplier_labeled) and bool(supplier)
+    if sheet_text and not sheet_has_supplier_label(sheet_text):
+        labeled = False
+    if not labeled or same_party(supplier, shop_name):
+        supplier = supplier_from_rows("", rows)
+    if not challan_labeled:
+        challan = ""
+    return supplier, challan, vehicle
+
+
 def normalize_mime(mime: str) -> str:
     mime = (mime or "").split(";")[0].strip().lower()
     if mime in ("", "application/octet-stream"):

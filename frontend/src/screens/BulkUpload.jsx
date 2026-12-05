@@ -2,7 +2,18 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import * as api from "@/services/api";
 import { toast } from "sonner";
-import { Upload, Check, FileText, Sparkles, X, FileImage } from "lucide-react";
+import { Upload, Check, Eraser, FileText, Sparkles, X, FileImage } from "lucide-react";
+import { useVisibleOpen } from "@/context/PageKeepAliveContext";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import BulkGrid from "@/components/BulkGrid";
 import Kbd from "@/components/Kbd";
 import PdfViewerDialog from "@/components/PdfViewerDialog";
@@ -14,6 +25,69 @@ import { SCOPES, KEYS } from "@/lib/keymap";
 import { UNIT_BOX, UNIT_PIECE, catalogShowsPpb, catalogShowsSize, normalizeUnit } from "@/lib/units";
 import { normalizeTileSize } from "@/lib/tileSizes";
 import { mapExtractedPiecesPerBox } from "@/lib/bulkFill";
+
+function clipText(value, limit) {
+  return String(value || "").replace(/\s+/g, " ").trim().slice(0, limit);
+}
+
+/** Shop standard: RJ19GE8363. Hyphens and spaces from the paper are removed. */
+function formatVehicleNo(value) {
+  const raw = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const match = raw.match(/[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{1,4}|\d{2}BH\d{4}[A-Z]{1,2}/);
+  return (match ? match[0] : raw).slice(0, 32);
+}
+
+function readSheetHeader(result) {
+  return {
+    supplierName: clipText(result?.supplierName, 80),
+    challanNo: clipText(result?.challanNo, 40),
+    vehicleNo: formatVehicleNo(result?.vehicleNo),
+  };
+}
+
+function partyKey(value) {
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function sameParty(left, right) {
+  const a = partyKey(left);
+  const b = partyKey(right);
+  if (a.length < 4 || b.length < 4) return false;
+  if (a.includes(b) || b.includes(a)) return true;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let last = i - 1;
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cur = Math.min(prev[j] + 1, prev[j - 1] + 1, last + (a[i - 1] === b[j - 1] ? 0 : 1));
+      last = prev[j];
+      prev[j] = cur;
+    }
+  }
+  return prev[b.length] / Math.max(a.length, b.length) <= 0.12;
+}
+
+/** Fill empty boxes. A supplier that is this shop is the buyer, so a new read may replace it. */
+function applySheetHeader(header, fields) {
+  const written = [];
+  const currentSupplier = String(fields.supplierName || "").trim();
+  const replaceSupplier = header.supplierName && (
+    !currentSupplier || sameParty(currentSupplier, fields.shopName)
+  );
+  if (replaceSupplier) {
+    fields.setSupplierName(header.supplierName);
+    written.push(header.supplierName);
+  }
+  if (header.challanNo && !String(fields.challanNo || "").trim()) {
+    fields.setChallanNo(header.challanNo);
+    written.push(header.challanNo);
+  }
+  if (header.vehicleNo && !String(fields.vehicleNo || "").trim()) {
+    fields.setVehicleNo(header.vehicleNo);
+    written.push(header.vehicleNo);
+  }
+  return written.join(" · ");
+}
 
 export default function BulkUpload() {
   const { setDraft, draft, shop } = useApp();
@@ -27,6 +101,15 @@ export default function BulkUpload() {
   const [stage, setStage] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [gridKey, setGridKey] = useState(0);
+  const [supplierName, setSupplierName] = useState("");
+  const [challanNo, setChallanNo] = useState("");
+  const [vehicleNo, setVehicleNo] = useState("");
+  useEffect(() => {
+    const next = formatVehicleNo(vehicleNo);
+    if (next !== vehicleNo) setVehicleNo(next);
+  }, [vehicleNo]);
+  const [clearOpen, setClearOpen] = useState(false);
+  const clearVisible = useVisibleOpen(clearOpen);
   const progressTimer = useRef(null);
   const lastSourceRef = useRef("");
   const pageRef = useRef(null);
@@ -77,15 +160,7 @@ export default function BulkUpload() {
       focusEl(saved);
       return;
     }
-    const firstType =
-      pageRef.current?.querySelector('[data-field="unit"]') ||
-      pageRef.current?.querySelector('[data-testid^="bulk-unit-"]');
-    if (firstType) {
-      focusEl(firstType);
-      visitedRef.current = true;
-      return;
-    }
-    focusEl(pageRef.current?.querySelector('[data-testid="bulk-add-row-btn"]'));
+    focusEl(pageRef.current?.querySelector('[data-testid="dispatch-supplier"]'));
   }, [draft]);
 
   usePageFocus(focusCaret, { enabled: !draft && !pdfUrl, delay: 80 });
@@ -170,7 +245,24 @@ export default function BulkUpload() {
       setProgress(95);
       setStage("Grid me add ho rahe hain…");
       const extracted = result.rows || [];
+      const header = readSheetHeader(result);
+      const headerNote = applySheetHeader(header, {
+        supplierName,
+        challanNo,
+        vehicleNo,
+        shopName: shop?.name || "",
+        setSupplierName,
+        setChallanNo,
+        setVehicleNo,
+      });
       if (extracted.length === 0) {
+        if (headerNote) {
+          setProgress(100);
+          setStage("Ho gaya");
+          toast.message(`Products nahi mile. ${headerNote} likh diya.`);
+          setTimeout(() => clearPending(), 500);
+          return;
+        }
         toast.error("Koi product nahi mila. Clearer photo try karein, ya grid me khud daalein.");
         return;
       }
@@ -195,7 +287,11 @@ export default function BulkUpload() {
       });
       setProgress(100);
       setStage("Ho gaya");
-      toast.success(`${mapped.length} items add hue — aur sheet bhi laga sakte hain`);
+      toast.success(
+        headerNote
+          ? `${mapped.length} items add hue · ${headerNote}`
+          : `${mapped.length} items add hue — aur sheet bhi laga sakte hain`,
+      );
       // Done: drop the staged file so the box is ready for the next sheet.
       setTimeout(() => clearPending(), 500);
     } catch (err) {
@@ -215,11 +311,39 @@ export default function BulkUpload() {
   const resetPage = () => {
     clearPending();
     setRows([]);
+    setSupplierName("");
+    setChallanNo("");
+    setVehicleNo("");
     setBusy(false);
     focusRef.current = null;
     visitedRef.current = false;
     setGridKey((k) => k + 1);
+    setClearOpen(false);
   };
+
+  const pageIsBlank = (
+    rows.length === 0
+    && !supplierName.trim()
+    && !challanNo.trim()
+    && !vehicleNo.trim()
+    && !pendingFile
+  );
+
+  const requestClear = () => {
+    if (busy) return;
+    if (pageIsBlank) {
+      toast.message("Stock pehle se clear hai");
+      return;
+    }
+    setClearOpen(true);
+  };
+
+  const confirmClear = () => {
+    resetPage();
+    toast.success("Stock clear ho gaya");
+  };
+
+  const cancelClear = () => setClearOpen(false);
 
   const confirmBatch = useCallback(() => {
     const touched = rows.filter((r) =>
@@ -232,22 +356,33 @@ export default function BulkUpload() {
     }
     const validRows = touched;
 
+    const dispatch = {
+      supplierName: supplierName.trim(),
+      challanNo: challanNo.trim(),
+      vehicleNo: formatVehicleNo(vehicleNo),
+    };
+    const who = dispatch.supplierName || dispatch.challanNo;
     setDraft({
-      kind: "bulk_stock", rows: validRows.map((r) => ({
+      kind: "bulk_stock",
+      dispatch,
+      rows: validRows.map((r) => ({
         ...r,
         unit: normalizeUnit(r.unit),
         category: r.category || "",
         size: catalogShowsSize(r) ? (normalizeTileSize(r.size) || r.size || "") : (r.size || ""),
         piecesPerBox: catalogShowsPpb(r) ? (Number(r.piecesPerBox) || 1) : 1,
       })),
-      title: "Confirm Bulk Stock Intake", subtitle: `${validRows.length} products stock me add honge`,
+      title: "Confirm Bulk Stock Intake",
+      subtitle: who
+        ? `${validRows.length} products stock me add honge · ${who}`
+        : `${validRows.length} products stock me add honge`,
       summaryRows: validRows.slice(0, 5).map((r) => ({
         label: r.name,
         new: `+${r.qty} ${normalizeUnit(r.unit) === UNIT_PIECE ? "pcs" : normalizeUnit(r.unit)}`,
       })),
       onCommitted: resetPage,
     });
-  }, [rows, setDraft, preview]);
+  }, [rows, setDraft, preview, supplierName, challanNo, vehicleNo]);
 
   const reviewPdf = useCallback(() => {
     const filled = rows.filter((r) => r.name?.trim() || r.code?.trim() || r.qty?.toString().trim());
@@ -255,138 +390,208 @@ export default function BulkUpload() {
     showPdf(generateStockIntakePDF({ shop, rows, sourceFile: lastSourceRef.current }, "bloburl"));
   }, [rows, shop, showPdf]);
 
-  useHotkeyScope(SCOPES.BULK, { enabled: !pdfUrl });
+  useHotkeyScope(SCOPES.BULK, { enabled: !pdfUrl && !clearOpen });
   useHotkeys(SCOPES.BULK, [
     { keys: KEYS.save, label: "Batch confirm karein", handler: confirmBatch, disabled: rows.length === 0 },
     { keys: KEYS.saveAlt, label: "Batch confirm karein", handler: confirmBatch, disabled: rows.length === 0, hidden: true },
     { keys: KEYS.preview, label: "Review PDF", handler: reviewPdf, disabled: rows.length === 0 },
+    { keys: KEYS.clearBill, label: "Add Stock clear", handler: requestClear, disabled: busy },
   ]);
+
+  useHotkeyScope(SCOPES.CLEAR_STOCK, { exclusive: true, enabled: clearOpen });
+  useHotkeys(SCOPES.CLEAR_STOCK, [
+    { keys: KEYS.cancel, label: "Clear cancel", handler: cancelClear },
+    {
+      keys: "enter",
+      label: "Clear confirm",
+      allowInInput: true,
+      handler: () => {
+        if (document.activeElement?.getAttribute("data-testid") === "clear-stock-cancel") {
+          cancelClear();
+          return;
+        }
+        confirmClear();
+      },
+    },
+    { keys: KEYS.confirmDraft, label: "Clear confirm", handler: confirmClear, allowInInput: true, hidden: true },
+  ]);
+
+  useEffect(() => {
+    if (!clearOpen) return undefined;
+    const timer = setTimeout(() => {
+      document.querySelector('[data-testid="clear-stock-confirm"]')?.focus();
+    }, 40);
+    return () => clearTimeout(timer);
+  }, [clearOpen]);
 
   const isPdf = (fileName || "").toLowerCase().endsWith(".pdf");
 
   return (
     <div ref={pageRef} className="space-y-4 ds-fade" data-testid="bulk-upload-page">
+      <h1 className="font-display text-xl font-bold text-ink">Add stock</h1>
 
-      {busy ? (
-        /* ── Extracting: staged progress 0–100% ── */
-        <div
-          data-testid="bulk-progress"
-          className="rounded-2xl border border-mint/40 bg-panel px-4 py-4"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
-        >
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <Sparkles className="h-5 w-5 shrink-0 animate-pulse text-mint" />
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-slate-700">{stage || "Extracting…"}</p>
-                <p className="truncate text-xs text-slate-400">{fileName}</p>
-              </div>
-            </div>
-            <span className="shrink-0 font-mono text-lg font-bold tabular-nums text-mint-dark" data-testid="bulk-progress-pct">
-              {progress}%
-            </span>
-          </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-mint transition-[width] duration-300 ease-out"
-              style={{ width: `${progress}%` }}
+      <section
+        className={`ds-panel space-y-3 p-3.5 sm:p-4 ${dragOver ? "ring-2 ring-mint" : ""}`}
+        onDragOver={(e) => { e.preventDefault(); if (!busy) setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={onDrop}
+      >
+        <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_auto]">
+          <label className="block text-sm">
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Supplier</span>
+            <input
+              data-testid="dispatch-supplier"
+              value={supplierName}
+              onChange={(e) => setSupplierName(e.target.value)}
+              className="ds-field w-full"
+              placeholder="Name"
+              maxLength={80}
             />
-          </div>
-        </div>
-      ) : pendingFile ? (
-        /* ── File staged: confirm before spending an AI call ── */
-        <div data-testid="bulk-file-staged" className="rounded-2xl border-2 border-mint/40 bg-panel p-3">
-          <div className="flex items-center gap-3">
-            {preview && !isPdf ? (
-              <img src={preview} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 object-cover" />
-            ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
-                <FileText className="h-6 w-6 text-slate-400" />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold text-slate-700">{fileName}</p>
-              <p className="text-xs text-slate-400">
-                {isPdf ? "PDF" : "Photo"} · {(pendingFile.size / 1024).toFixed(0)} KB — sahi file hai? Extract dabao.
-              </p>
-            </div>
-            <button
-              type="button"
-              data-testid="bulk-file-clear"
-              onClick={clearPending}
-              className="shrink-0 rounded-control p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-500"
-              aria-label="File hatao"
-              title="File hatao"
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Challan no.</span>
+            <input
+              data-testid="dispatch-challan"
+              value={challanNo}
+              onChange={(e) => setChallanNo(e.target.value)}
+              className="ds-field w-full"
+              maxLength={40}
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Vehicle</span>
+            <input
+              data-testid="dispatch-vehicle"
+              value={vehicleNo}
+              onChange={(e) => setVehicleNo(formatVehicleNo(e.target.value))}
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="RJ46UA0249"
+              maxLength={32}
+              className="ds-field w-full uppercase placeholder:normal-case"
+            />
+          </label>
+          {!busy && !pendingFile && (
+            <label
+              data-testid="bulk-file-label"
+              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-control border border-border px-3 text-sm font-semibold text-ink hover:bg-canvas"
             >
-              <X className="h-4 w-4" />
-            </button>
+              <Upload className="h-4 w-4" /> Upload
+              <input
+                data-testid="bulk-file-input"
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                onChange={onFile}
+              />
+            </label>
+          )}
+        </div>
+
+        {busy && (
+          <div
+            data-testid="bulk-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+              <span className="truncate text-ink">{stage || "Extracting…"}</span>
+              <span className="shrink-0 font-mono font-semibold tabular-nums text-mint-dark" data-testid="bulk-progress-pct">{progress}%</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas">
+              <div className="h-full rounded-full bg-mint transition-[width] duration-300" style={{ width: `${progress}%` }} />
+            </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-control border border-border px-3 py-2.5 text-sm font-semibold text-ink hover:bg-slate-50">
-              <FileImage className="h-4 w-4" /> Doosri file
+        )}
+
+        {pendingFile && !busy && (
+          <div data-testid="bulk-file-staged" className="flex flex-wrap items-center gap-2 rounded-control border border-border px-3 py-2">
+            {preview && !isPdf ? (
+              <img src={preview} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" />
+            ) : (
+              <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
+            )}
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{fileName}</span>
+            <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-control border border-border px-2.5 text-xs font-semibold text-ink hover:bg-canvas">
+              <FileImage className="h-3.5 w-3.5" /> Change
               <input type="file" accept="image/*,application/pdf" className="hidden" onChange={onFile} />
             </label>
             <button
               type="button"
               data-testid="bulk-extract-btn"
               onClick={runExtract}
-              className="flex items-center justify-center gap-2 rounded-control bg-mint px-3 py-2.5 text-sm font-bold text-white active:scale-95 hover:bg-mint-dark"
+              className="inline-flex h-9 items-center gap-1.5 rounded-control bg-mint px-3 text-xs font-bold text-white hover:bg-mint-dark"
             >
-              <Sparkles className="h-4 w-4" /> Extract karo
+              <Sparkles className="h-3.5 w-3.5" /> Extract
+            </button>
+            <button
+              type="button"
+              data-testid="bulk-file-clear"
+              onClick={clearPending}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-control text-ink-muted hover:bg-canvas hover:text-ink"
+              aria-label="File hatao"
+            >
+              <X className="h-4 w-4" />
             </button>
           </div>
-        </div>
-      ) : (
-        /* ── Empty: pick or drop a file ── */
-        <label
-          data-testid="bulk-file-label"
-          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={onDrop}
-          className={`flex min-h-[5.5rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-colors ${
-            dragOver ? "border-mint bg-mint-soft" : "border-mint/40 bg-panel hover:bg-mint-soft"
-          }`}
-        >
-          <Upload className="h-7 w-7 text-mint" />
-          <p className="font-semibold text-slate-700">
-            {dragOver ? "Yahan chhodo" : rows.length ? "Aur sheet add karein" : "Photo ya pdf choose karein"}
-          </p>
-          <p className="text-xs text-slate-400">
-            JPG, PNG, PDF — drag &amp; drop bhi chalega. Har nayi file ke products grid ke neeche add honge.
-          </p>
-          <input
-            data-testid="bulk-file-input"
-            type="file"
-            accept="image/*,application/pdf"
-            className="hidden"
-            onChange={onFile}
-          />
-        </label>
-      )}
+        )}
+      </section>
 
       <BulkGrid key={gridKey} rows={rows} setRows={setRows} autofocus={false} />
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          data-testid="clear-stock-btn"
+          disabled={busy}
+          onClick={requestClear}
+          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-control border border-border px-3 text-sm font-semibold text-ink hover:bg-canvas disabled:opacity-60"
+        >
+          <Eraser className="h-4 w-4" /> Clear <Kbd keys={KEYS.clearBill} />
+        </button>
         <button
           type="button"
           data-testid="bulk-review-btn"
           onClick={reviewPdf}
-          className="flex w-full items-center justify-center gap-2 rounded-control border border-mint/40 bg-mint-soft px-4 py-3 font-bold text-mint-dark active:scale-95 hover:bg-mint/20"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-border px-4 text-sm font-semibold text-ink hover:bg-canvas"
         >
-          <FileText className="h-4 w-4" /> Review (PDF) <Kbd keys={KEYS.preview} />
+          <FileText className="h-4 w-4" /> Review <Kbd keys={KEYS.preview} />
         </button>
         <button
           type="button"
           data-testid="bulk-confirm-btn"
           onClick={confirmBatch}
-          className="flex w-full items-center justify-center gap-2 rounded-control bg-mint px-4 py-3 font-bold text-white active:scale-95 hover:bg-mint-dark"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-mint px-4 text-sm font-bold text-white hover:bg-mint-dark"
         >
-          <Check className="h-4 w-4" /> Confirm Batch <Kbd keys={KEYS.save} tone="dark" />
+          <Check className="h-4 w-4" /> Confirm <Kbd keys={KEYS.save} tone="dark" />
         </button>
       </div>
+
+      <AlertDialog open={clearVisible} onOpenChange={setClearOpen}>
+        <AlertDialogContent data-testid="clear-stock-dialog" onOpenAutoFocus={(e) => e.preventDefault()}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Stock clear karein?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Supplier, challan, vehicle aur grid ki saari lines hat jaayengi. Jo stock pehle se save hai, woh nahi mitega.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="clear-stock-cancel" className="gap-1.5">
+              Cancel <Kbd keys={KEYS.cancel} />
+            </AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="clear-stock-confirm"
+              onClick={confirmClear}
+              className="gap-1.5 bg-rose-600 hover:bg-rose-500"
+            >
+              Haan, clear karo <Kbd keys="enter" tone="dark" />
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <PdfViewerDialog url={pdfUrl} filename={pdfFilename} onClose={closePdf} title="Stock intake — review" />
     </div>

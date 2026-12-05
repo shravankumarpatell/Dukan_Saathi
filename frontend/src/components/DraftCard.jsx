@@ -55,18 +55,18 @@ export default function DraftCard() {
     <div className="bottom-above-nav pointer-events-none fixed inset-x-0 z-50 flex justify-center p-3 md:bottom-0 md:left-[72px] md:p-5 lg:left-64">
       <div
         data-testid="draft-card"
-        className="ds-slideup pointer-events-auto max-h-[70dvh] w-full max-w-md overflow-y-auto rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 shadow-2xl sm:p-5"
+        className="ds-slideup pointer-events-auto max-h-[70dvh] w-full max-w-md overflow-y-auto rounded-2xl border-2 border-amber-500 bg-[#fffbeb] p-4 shadow-2xl dark:bg-[#1a140c] sm:p-5"
       >
         <div className="mb-1 flex items-center gap-2">
           <span className="rounded-md bg-amber-500 px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-white">Draft</span>
-          <h3 className="font-display text-lg font-bold text-slate-900">{draft.title}</h3>
+          <h3 className="font-display text-lg font-bold text-[#0f172a] dark:text-[#f8fafc]">{draft.title}</h3>
         </div>
-        {draft.subtitle && <p className="mb-3 text-sm text-slate-600">{draft.subtitle}</p>}
+        {draft.subtitle && <p className="mb-3 text-sm text-[#475569] dark:text-[#cbd5e1]">{draft.subtitle}</p>}
 
         <div className="mb-4 space-y-2">
           {rows.map((r, i) => (
-            <div key={i} className="flex items-center justify-between rounded-lg bg-white/70 px-3 py-2 text-sm">
-              <span className="text-slate-600">{r.label}</span>
+            <div key={i} className="flex items-center justify-between rounded-lg bg-[#ffffff]/80 px-3 py-2 text-sm dark:bg-[#2a2118]">
+              <span className="text-[#475569] dark:text-[#e2e8f0]">{r.label}</span>
               <span className="flex items-center gap-2 font-semibold">
                 {r.old !== undefined && r.old !== null && (
                   <span className="text-slate-400 line-through">{r.old}</span>
@@ -76,7 +76,7 @@ export default function DraftCard() {
             </div>
           ))}
           {draft.amount !== undefined && (
-            <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-base font-bold text-slate-900">
+            <div className="flex items-center justify-between rounded-lg bg-[#ffffff] px-3 py-2 text-base font-bold text-[#0f172a] dark:bg-[#2a2118] dark:text-[#f8fafc]">
               <span>Amount</span><span>{money(draft.amount)}</span>
             </div>
           )}
@@ -86,7 +86,7 @@ export default function DraftCard() {
           <button
             data-testid="draft-cancel-btn"
             onClick={cancelDraft}
-            className="flex items-center justify-center gap-2 rounded-control border border-border bg-white px-4 py-3 font-semibold text-ink-muted transition-transform active:scale-95"
+            className="flex items-center justify-center gap-2 rounded-control border border-[#cbd5e1] bg-[#ffffff] px-4 py-3 font-semibold text-[#475569] transition-transform active:scale-95 dark:border-[#3f3428] dark:bg-[#2a2118] dark:text-[#e2e8f0]"
           >
             <X className="h-4 w-4" /> Cancel <Kbd keys={KEYS.cancel} />
           </button>
