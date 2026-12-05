@@ -142,6 +142,27 @@ code {
     html, body {
         scrollbar-width: none;
         -ms-overflow-style: none;
+        /* Nothing may push the page sideways. Intentional scrollers (tables, chips)
+           set their own overflow-x-auto. */
+        overflow-x: clip;
+        max-width: 100%;
+    }
+    body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        -webkit-tap-highlight-color: transparent;
+    }
+    /* A grid track defaults to min-content, which is what stretched pages past the
+       phone width. Letting items shrink fixes it everywhere at once. */
+    .grid > * {
+        min-width: 0;
+    }
+    /* Touch screens: every text field and select is at least thumb-sized. */
+    @media (max-width: 1023px) {
+        input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+        select {
+            min-height: 44px;
+        }
     }
     *::-webkit-scrollbar {
         width: 0;
@@ -192,7 +213,43 @@ code {
     .rounded-dense {
         border-radius: var(--dense-radius) !important;
     }
+
+    /* Phone safe areas (notch, gesture bar). viewport-fit=cover is on. */
+    .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .pb-nav { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+    .bottom-above-nav { bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
+
+    /* Finger-sized hit area without changing how the icon looks. */
+    /* (keyboard-open rules live after this layer, see below) */
+    .ds-tap {
+        min-height: 44px;
+        min-width: 44px;
+    }
+    @media (min-width: 1024px) {
+        .ds-tap { min-height: 0; min-width: 0; }
+    }
+
+    /* Horizontal scroller for chips / wide tables. Edge fade hints more content. */
+    .ds-hscroll {
+        display: flex;
+        gap: 0.5rem;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        -webkit-overflow-scrolling: touch;
+    }
+    .ds-hscroll > * { scroll-snap-align: start; flex-shrink: 0; }
+
+    /* Press feedback for touch. */
+    .ds-press { transition: transform 0.12s ease, background-color 0.15s ease; }
+    .ds-press:active { transform: scale(0.97); }
 }
+
+/* On-screen keyboard open (class set by Layout): drop the bottom nav, and let
+   sticky bars sit at the very bottom of the shrunken viewport. */
+html.kb-open [data-kb-hide] { display: none !important; }
+html.kb-open .bottom-above-nav { bottom: 0; }
 
 @layer components {
     .ds-mesh {
@@ -230,6 +287,20 @@ code {
     }
     html.dark .ds-panel {
         border-color: rgb(255 255 255 / 0.08);
+    }
+    /* Dialog surface: bottom sheet on phones, centred card from 640px. Lives in the
+       components layer so a screen can still override it with p-0 / rounded-* etc. */
+    .ds-dialog {
+        border-radius: 1.5rem 1.5rem 0 0;
+        border-bottom-width: 0;
+        padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 640px) {
+        .ds-dialog {
+            border-radius: var(--radius);
+            border-bottom-width: 1px;
+            padding: 1.5rem;
+        }
     }
     .ds-palette-dialog {
         border: none !important;

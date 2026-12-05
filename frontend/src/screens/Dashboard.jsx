@@ -26,9 +26,16 @@ import { useFormFlow } from "@/hooks/useFormFlow";
 import { usePageFocus } from "@/hooks/usePageFocus";
 import { SCOPES, KEYS } from "@/lib/keymap";
 import { toast } from "sonner";
-import { AlertTriangle, IndianRupee, Wallet, ReceiptText, Plus, Calculator, ClipboardList, FileText } from "lucide-react";
+import { AlertTriangle, IndianRupee, Wallet, ReceiptText, Plus, Calculator, ClipboardList, FileText, Upload, Users, Ruler } from "lucide-react";
 
 const EMPTY_EXP = { amount: "", note: "", mode: "cash" };
+
+const QUICK_ACTIONS = [
+  { key: "bill", to: "/bill", label: "New Bill", icon: Plus, tone: "bg-mint text-white" },
+  { key: "stock", to: "/bulk", label: "Add Stock", icon: Upload, tone: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" },
+  { key: "udhari", to: "/customers?tab=udhari", label: "Udhari", icon: Users, tone: "bg-rose-500/15 text-rose-600 dark:text-rose-300" },
+  { key: "slab", to: "/slab", label: "Slab", icon: Ruler, tone: "bg-amber-500/15 text-amber-600 dark:text-amber-300" },
+];
 
 const TONE_ICON = {
   emerald: "bg-mint-soft text-mint",
@@ -265,10 +272,28 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="space-y-8 ds-fade" data-testid="dashboard-page">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
-        <p className="font-display text-3xl font-semibold tracking-tight text-ink md:text-4xl">Namaste</p>
-        <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">{todayLabel}</p>
+    <div className="space-y-5 sm:space-y-8" data-testid="dashboard-page">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-b border-border pb-3 sm:pb-4">
+        <p className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl md:text-4xl">Namaste</p>
+        <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted sm:text-[11px]">{todayLabel}</p>
+      </div>
+
+      {/* Phone / tablet shortcuts to the four things done all day */}
+      <div className="grid grid-cols-4 gap-2 lg:hidden" data-testid="dash-quick-actions">
+        {QUICK_ACTIONS.map((a) => (
+          <button
+            key={a.to}
+            type="button"
+            data-testid={`quick-${a.key}`}
+            onClick={() => navigate(a.to)}
+            className="ds-press ds-panel flex min-h-[76px] flex-col items-center justify-center gap-1.5 px-1 py-2.5 text-center"
+          >
+            <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${a.tone}`}>
+              <a.icon className="h-5 w-5" />
+            </span>
+            <span className="text-[11px] font-semibold leading-tight text-ink">{a.label}</span>
+          </button>
+        ))}
       </div>
 
       <div className="ds-panel overflow-hidden">
@@ -409,7 +434,7 @@ function SqftCard({ registerFocus }) {
   const res = sqftCalc({ ...input, ...inches, piecesPerBox: d.piecesPerBox, wastagePct: 0, ratePerBox: 0 });
   const packed = Number(d.piecesPerBox) > 0;
   const quoted = res.tilesNeeded > 0 && packed;
-  const numCls = "w-full rounded-control border border-border bg-canvas/40 px-3 py-2 text-right text-sm tabular-nums outline-none focus:border-mint";
+  const numCls = "w-full min-h-[46px] rounded-control border border-border bg-canvas/40 px-3 py-2 text-right text-sm tabular-nums outline-none focus:border-mint lg:min-h-0";
   const sizeCls = "ds-combo bg-canvas/40";
 
   const focusMeasure = useCallback(() => {

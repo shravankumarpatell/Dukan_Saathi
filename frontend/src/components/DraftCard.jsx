@@ -52,10 +52,10 @@ export default function DraftCard() {
   const rows = draft.summaryRows || [];
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center p-3 md:p-5 pointer-events-none lg:left-64">
+    <div className="bottom-above-nav pointer-events-none fixed inset-x-0 z-50 flex justify-center p-3 md:bottom-0 md:left-[72px] md:p-5 lg:left-64">
       <div
         data-testid="draft-card"
-        className="ds-slideup pointer-events-auto w-full max-w-md rounded-2xl border-2 border-amber-500 bg-amber-50 p-5 shadow-2xl"
+        className="ds-slideup pointer-events-auto max-h-[70dvh] w-full max-w-md overflow-y-auto rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 shadow-2xl sm:p-5"
       >
         <div className="mb-1 flex items-center gap-2">
           <span className="rounded-md bg-amber-500 px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-white">Draft</span>

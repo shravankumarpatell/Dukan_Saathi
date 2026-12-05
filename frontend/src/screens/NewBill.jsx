@@ -46,10 +46,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Calculator, Save, Eye, ShoppingCart, Eraser, Plus, X } from "lucide-react";
+import { Calculator, Save, Eye, ShoppingCart, Eraser, Plus, X, ChevronDown, MoreVertical, Loader2, Check } from "lucide-react";
 
-const NUM = "w-full rounded-control border border-border bg-white px-3 py-2 text-sm text-right tabular-nums outline-none hover:border-mint focus:border-mint";
-const SEL = "rounded-control border border-border bg-white px-2 py-1.5 text-sm outline-none hover:border-mint focus:border-mint";
+const NUM = "w-full min-h-[46px] rounded-control border border-border bg-white px-3 py-2 text-sm text-right tabular-nums outline-none hover:border-mint focus:border-mint lg:min-h-0";
+const SEL = "min-h-[46px] rounded-control border border-border bg-white px-2 py-1.5 text-sm outline-none hover:border-mint focus:border-mint lg:min-h-0";
 
 // Persist NewBill form state across navigation using sessionStorage
 const STORAGE_KEY = "ds_newbill_draft";
@@ -119,6 +119,11 @@ export default function NewBill() {
   const [cartOpen, setCartOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const clearVisible = useVisibleOpen(clearOpen);
+  // Phone-only disclosure state; from md up everything is always shown.
+  const [adjOpen, setAdjOpen] = useState(false);
+  const [moreInfoOpen, setMoreInfoOpen] = useState(!!(s?.isContractor || s?.vehicleNo));
+  const [barMenuOpen, setBarMenuOpen] = useState(false);
+  const [savedFlash, setSavedFlash] = useState("");
   const { pdfUrl, filename: pdfFilename, showPdf, closePdf } = usePdfPreview();
 
   useEffect(() => {
@@ -437,6 +442,16 @@ export default function NewBill() {
   const creditApplied = useCredit && creditAvail > 0 ? Math.min(creditAvail, totals.amountPending) : 0;
   const netPending = Math.max(0, totals.amountPending - creditApplied);
 
+  // One-line recap shown on the collapsed phone "Adjustments" row.
+  const adjustmentsSummary = (() => {
+    const parts = [];
+    const chargeCount = (totals.charges || []).length;
+    if (chargeCount) parts.push(`${chargeCount} charge${chargeCount > 1 ? "s" : ""}`);
+    if (totals.discountOff > 0) parts.push(`Discount ${money(totals.discountOff)}`);
+    if (Math.abs(Number(totals.roundOff) || 0) > 0.001) parts.push(`Round off ${money(totals.roundOff)}`);
+    return parts.join(" · ");
+  })();
+
   // Cash + Online must never exceed bill total — clamp as the user types.
   const setPayField = useCallback((field, raw) => {
     const cleaned = sanitizeNumber(raw);
@@ -573,6 +588,8 @@ export default function NewBill() {
         if (!opened.opened) toast.message("WhatsApp app nahi khula. Windows WhatsApp install karein.");
       }
       toast.success(`${invoice.invoiceNo} save ho gaya`);
+      setSavedFlash(invoice.invoiceNo || "Saved");
+      window.setTimeout(() => setSavedFlash(""), 1300);
       reset();
       focusCustomer();
     } catch (e) {
@@ -604,10 +621,10 @@ export default function NewBill() {
   ]);
 
   return (
-    <div ref={pageRef} className="space-y-4 ds-fade pb-10" data-testid="new-bill-page">
-      <div ref={flow.containerRef} onKeyDown={flow.handleKeyDown} className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <div className="ds-panel p-4">
+    <div ref={pageRef} className="space-y-4 pb-28 lg:pb-10" data-testid="new-bill-page">
+      <div ref={flow.containerRef} onKeyDown={flow.handleKeyDown} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
+          <div className="ds-panel p-3.5 sm:p-4">
             <h3 className="mb-3 flex items-center gap-2 font-display font-bold text-slate-900">
               Customer
               <Kbd keys={KEYS.focusSearch} />
@@ -645,42 +662,56 @@ export default function NewBill() {
                   </div>
                 </div>
               </div>
-              <label className="col-span-2 flex items-center gap-2 rounded-control px-1 py-0.5 text-sm text-ink hover:bg-mint-soft has-[:focus-visible]:bg-mint-soft">
-                <input data-testid="is-contractor" type="checkbox" checked={isContractor} onChange={(e) => setIsContractor(e.target.checked)} />
-                Contractor / Dealer <Kbd keys={KEYS.toggleCheckbox} />
-              </label>
-              {isContractor && (
+              {/* Phone: contractor + vehicle live behind one tap. md+: always shown. */}
+              <button
+                type="button"
+                data-flow-skip
+                data-testid="more-details-toggle"
+                aria-expanded={moreInfoOpen}
+                onClick={() => setMoreInfoOpen((v) => !v)}
+                className="col-span-2 -mb-1 flex min-h-[40px] items-center gap-1.5 text-left text-xs font-semibold text-mint-dark md:hidden"
+              >
+                <ChevronDown className={`h-4 w-4 transition-transform ${moreInfoOpen ? "rotate-180" : ""}`} />
+                {moreInfoOpen ? "Hide" : "Add"} contractor / vehicle details
+              </button>
+              <div className={`col-span-2 grid grid-cols-2 gap-3 ${moreInfoOpen ? "" : "max-md:hidden"}`}>
+                <label className="col-span-2 flex min-h-[40px] items-center gap-2 rounded-control px-1 py-0.5 text-sm text-ink hover:bg-mint-soft has-[:focus-visible]:bg-mint-soft">
+                  <input data-testid="is-contractor" type="checkbox" className="h-4 w-4" checked={isContractor} onChange={(e) => setIsContractor(e.target.checked)} />
+                  Contractor / Dealer <Kbd keys={KEYS.toggleCheckbox} />
+                </label>
+                {isContractor && (
+                  <div className="col-span-2">
+                    <div className="ds-combo">
+                      <input
+                        data-testid="site-note"
+                        autoComplete="off"
+                        value={siteNote}
+                        onChange={(e) => setSiteNote(e.target.value)}
+                        placeholder="Project / site note"
+                        className="ds-bare-input text-sm placeholder:text-slate-400"
+                      />
+                    </div>
+                  </div>
+                )}
                 <div className="col-span-2">
-                  <div className="ds-combo">
+                  <label className="text-xs font-semibold text-slate-600">Vehicle No</label>
+                  <div className="ds-combo mt-1">
                     <input
-                      data-testid="site-note"
+                      data-testid="vehicle-no"
                       autoComplete="off"
-                      value={siteNote}
-                      onChange={(e) => setSiteNote(e.target.value)}
-                      placeholder="Project / site note"
+                      value={vehicleNo}
+                      onChange={(e) => setVehicleNo(e.target.value)}
+                      placeholder="Vehicle number"
                       className="ds-bare-input text-sm placeholder:text-slate-400"
                     />
                   </div>
-                </div>
-              )}
-              <div className="col-span-2">
-                <label className="text-xs font-semibold text-slate-600">Vehicle No</label>
-                <div className="ds-combo mt-1">
-                  <input
-                    data-testid="vehicle-no"
-                    autoComplete="off"
-                    value={vehicleNo}
-                    onChange={(e) => setVehicleNo(e.target.value)}
-                    placeholder="Vehicle number"
-                    className="ds-bare-input text-sm placeholder:text-slate-400"
-                  />
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="ds-panel p-4">
-            <label className="mb-2 text-sm font-semibold text-slate-700">
+          <div className="ds-panel p-3.5 sm:p-4">
+            <label className="mb-2 block text-sm font-semibold text-slate-700">
               Add item (search catalog)
             </label>
             <ProductSearch ref={searchRef} products={products} invoices={invoices} onPick={pickProduct}
@@ -694,20 +725,41 @@ export default function NewBill() {
               data-testid="view-cart-btn"
               data-flow-field
               onClick={openCart}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-control border border-border bg-canvas px-4 py-2.5 text-sm font-semibold text-ink hover:bg-mint-soft active:scale-[0.99]"
+              className="ds-press mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control border border-border bg-canvas px-4 py-2.5 text-sm font-semibold text-ink hover:bg-mint-soft"
             >
               <ShoppingCart className="h-4 w-4" />
               View cart
               <span className="rounded-full bg-mint-soft px-2 py-0.5 text-xs font-bold tabular-nums text-mint-dark" data-testid="view-cart-count">
                 {items.length}
               </span>
+              {items.length > 0 && (
+                <span className="ml-auto text-sm font-bold tabular-nums text-ink lg:hidden">{money(totals.subtotal)}</span>
+              )}
               <Kbd keys={KEYS.toggleCheckbox} />
             </button>
           </div>
         </div>
 
-        <div className="space-y-4">
-          <div className="ds-panel p-4">
+        <div className="min-w-0 space-y-4">
+          <div className="ds-panel p-3.5 sm:p-4">
+            {/* Phone: charges / discount / round-off collapse into one "Adjustments" row. */}
+            <button
+              type="button"
+              data-flow-skip
+              data-testid="adjustments-toggle"
+              aria-expanded={adjOpen}
+              onClick={() => setAdjOpen((v) => !v)}
+              className="mb-1 flex min-h-[44px] w-full items-center justify-between gap-2 text-left lg:hidden"
+            >
+              <span className="min-w-0">
+                <span className="block font-display text-sm font-bold text-slate-900">Adjustments</span>
+                <span className="block truncate text-xs text-ink-muted">
+                  {adjustmentsSummary || "Charges, discount, round off"}
+                </span>
+              </span>
+              <ChevronDown className={`h-5 w-5 shrink-0 text-ink-muted transition-transform ${adjOpen ? "rotate-180" : ""}`} />
+            </button>
+            <div className={adjOpen ? "" : "max-lg:hidden"}>
             <div className="mb-3">
               <label className="text-xs font-semibold text-slate-600">Additional charges</label>
               {charges.map((c, i) => {
@@ -724,13 +776,13 @@ export default function NewBill() {
                         const label = e.target.value;
                         setCharges((rows) => rows.map((row) => (row.id === c.id ? { ...row, label } : row)));
                       }}
-                      className="min-w-0 flex-1 rounded-control border border-border bg-white px-3 py-2 text-sm outline-none hover:border-mint focus:border-mint"
+                      className="min-h-[46px] min-w-0 flex-1 rounded-control border border-border bg-white px-3 py-2 text-sm outline-none hover:border-mint focus:border-mint lg:min-h-0"
                     />
                     <NumberInput
                       data-testid={`charge-amount-${i}`}
                       value={c.amount}
                       onChange={(v) => setCharges((rows) => rows.map((row) => (row.id === c.id ? { ...row, amount: v } : row)))}
-                      className="w-28 shrink-0 rounded-control border border-border bg-white px-3 py-2 text-right text-sm tabular-nums outline-none hover:border-mint focus:border-mint"
+                      className="min-h-[46px] w-24 shrink-0 rounded-control border border-border bg-white px-3 py-2 text-right text-sm tabular-nums outline-none hover:border-mint focus:border-mint sm:w-28 lg:min-h-0"
                     />
                     {!onlyBlank && (
                       <button
@@ -738,7 +790,7 @@ export default function NewBill() {
                         data-testid={`charge-remove-${i}`}
                         aria-label="Remove charge"
                         onClick={() => removeCharge(c.id)}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-border text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                        className="inline-flex h-[46px] w-11 shrink-0 items-center justify-center rounded-control border border-border text-slate-500 hover:bg-rose-50 hover:text-rose-700 lg:h-9 lg:w-9"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -757,7 +809,7 @@ export default function NewBill() {
                   focusChargeId.current = id;
                   setCharges((rows) => [...rows, { id, label: "", amount: "" }]);
                 }}
-                className="mt-1.5 inline-flex items-center gap-1 rounded-control px-1 py-1 text-xs font-semibold text-mint-dark hover:bg-mint-soft focus:bg-mint-soft disabled:opacity-40"
+                className="mt-1.5 inline-flex min-h-[40px] items-center gap-1 rounded-control px-1 py-1 text-xs font-semibold text-mint-dark hover:bg-mint-soft focus:bg-mint-soft disabled:opacity-40 lg:min-h-0"
               >
                 <Plus className="h-3.5 w-3.5" /> Add another <Kbd keys={KEYS.toggleCheckbox} />
               </button>
@@ -823,6 +875,7 @@ export default function NewBill() {
                 className={NUM}
               />
             </div>
+            </div>
 
             <div className="space-y-1.5 border-t border-slate-100 pt-3 text-sm">
               <Row l="Subtotal" v={money(totals.subtotal)} />
@@ -868,7 +921,7 @@ export default function NewBill() {
               </div>
             </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="hidden grid-cols-2 gap-2 lg:grid">
             <button data-testid="preview-bill-btn" onClick={preview} className="flex items-center justify-center gap-2 rounded-control border border-mint/40 bg-mint-soft px-4 py-3.5 font-bold text-mint-dark transition-transform active:scale-95"><Eye className="h-5 w-5" /> Preview <Kbd keys={KEYS.preview} /></button>
             <button data-testid="confirm-save-btn" onClick={save} disabled={saving} className="flex items-center justify-center gap-2 rounded-control bg-mint px-4 py-3.5 font-bold text-white shadow-md transition-transform active:scale-95 hover:bg-mint-dark disabled:opacity-60"><Save className="h-5 w-5" /> {saving ? "…" : "Save"} <Kbd keys={KEYS.save} tone="dark" /></button>
           </div>
@@ -877,9 +930,98 @@ export default function NewBill() {
             data-testid="clear-bill-btn"
             data-flow-skip
             onClick={requestClear}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 active:scale-95"
+            className="hidden w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 active:scale-95 lg:flex"
           >
             <Eraser className="h-4 w-4" /> Clear <Kbd keys={KEYS.clearBill} />
+          </button>
+        </div>
+      </div>
+
+      {savedFlash ? (
+        <div
+          className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-black/25 backdrop-blur-[1px]"
+          data-testid="bill-saved-flash"
+          role="status"
+        >
+          <div className="ds-pop flex flex-col items-center gap-2 rounded-3xl bg-panel px-8 py-6 shadow-2xl">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white">
+              <Check className="h-9 w-9" strokeWidth={3} />
+            </span>
+            <p className="font-display text-lg font-bold text-ink">Bill saved</p>
+            <p className="text-sm text-ink-muted">{savedFlash}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Phone / tablet: totals + actions stay in reach, above the bottom nav. */}
+      <div
+        data-testid="mobile-summary-bar"
+        className="ds-glass bottom-above-nav fixed inset-x-0 z-30 border-t border-border px-3 py-2.5 md:bottom-0 md:left-[72px] lg:hidden"
+      >
+        <div className="mx-auto flex max-w-3xl items-center gap-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[11px] font-semibold text-ink-muted">
+              {items.length} {items.length === 1 ? "item" : "items"} · Total
+            </p>
+            <p className="font-display text-xl font-bold leading-tight tabular-nums text-ink" data-testid="mobile-grand-total">
+              {money(totals.grandTotal)}
+            </p>
+            <p
+              className={`truncate text-[11px] font-bold ${netPending > 0.5 ? "text-rose-600" : "text-emerald-600"}`}
+              data-testid="mobile-pending-line"
+            >
+              {netPending > 0.5 ? `Udhari ${money(netPending)}` : "Fully paid ✓"}
+            </p>
+          </div>
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="mobile-bar-menu-btn"
+              aria-label="More actions"
+              aria-expanded={barMenuOpen}
+              onClick={() => setBarMenuOpen((v) => !v)}
+              className="ds-press flex h-12 w-11 items-center justify-center rounded-control border border-border bg-card text-ink-muted"
+            >
+              <MoreVertical className="h-5 w-5" />
+            </button>
+            {barMenuOpen && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Close menu"
+                  className="fixed inset-0 z-40 cursor-default"
+                  onClick={() => setBarMenuOpen(false)}
+                />
+                <div className="ds-panel absolute bottom-full right-0 z-50 mb-2 w-44 overflow-hidden p-1 shadow-xl">
+                  <button
+                    type="button"
+                    data-testid="mobile-clear-btn"
+                    onClick={() => { setBarMenuOpen(false); requestClear(); }}
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-control px-3 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                  >
+                    <Eraser className="h-4 w-4" /> Clear bill
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            data-testid="mobile-preview-btn"
+            aria-label="Preview"
+            onClick={preview}
+            className="ds-press flex h-12 w-12 items-center justify-center rounded-control border border-mint/40 bg-mint-soft text-mint-dark"
+          >
+            <Eye className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            data-testid="mobile-save-btn"
+            onClick={save}
+            disabled={saving}
+            className="ds-press flex h-12 min-w-[7rem] items-center justify-center gap-2 rounded-control bg-mint px-5 font-bold text-white shadow-md hover:bg-mint-dark disabled:opacity-60"
+          >
+            {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Save className="h-5 w-5" />} {saving ? "Saving" : "Save"}
           </button>
         </div>
       </div>
@@ -1218,7 +1360,7 @@ function ItemDetailsDialog({ product, type, reservedPieces = 0, allowNegativeSto
             data-testid="detail-add-btn"
             onClick={submit}
             disabled={stockEmpty}
-            className="flex items-center justify-center gap-2 rounded-control bg-mint px-4 py-3 font-semibold text-white active:scale-95 disabled:opacity-50 hover:bg-mint-dark"
+            className="ds-press flex min-h-[52px] items-center justify-center gap-2 rounded-control bg-mint px-4 py-3 font-semibold text-white disabled:opacity-50 hover:bg-mint-dark sm:min-h-0"
           >
             Add item <Kbd keys="enter" tone="dark" />
           </button>

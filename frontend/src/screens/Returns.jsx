@@ -334,7 +334,7 @@ export default function Returns() {
       <div className="flex rounded-control border border-border bg-white p-1">
         {[["new", "New Return", "alt+1"], ["edit", "Store-credit convert", "alt+2"]].map(([v, l, k]) => (
           <button key={v} data-testid={`returns-tab-${v}`} onClick={() => setTab(v)}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-control px-3 py-1.5 text-sm font-semibold ${tab === v ? "bg-surface text-white" : "text-ink-muted"}`}>
+            className={`ds-press flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-control px-2 py-1.5 text-center text-[13px] font-semibold sm:px-3 sm:text-sm lg:min-h-0 ${tab === v ? "bg-surface text-white" : "text-ink-muted"}`}>
             {l} <Kbd keys={k} tone={tab === v ? "dark" : "default"} />
           </button>
         ))}
@@ -386,8 +386,8 @@ export default function Returns() {
                   const left = remainingByProduct[it.productId] ?? lineReturnQty(it);
                   return (
                     <div key={i} data-testid={`return-row-${i}`} className="rounded-2xl border border-border p-3">
-                      <div className="flex items-center justify-between">
-                        <p className="font-semibold text-slate-900">{it.name}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+                        <p className="min-w-0 font-semibold text-slate-900">{it.name}</p>
                         <span className="text-xs text-slate-400">
                           sold {formatQtyLabel(it)} · left {formatAvailLabel(it, left, it.unit)}
                         </span>
@@ -415,9 +415,9 @@ export default function Returns() {
 
               <SettlementPicker value={settlement} onChange={setSettlement} customer={customer} />
 
-              <div className="flex items-center justify-between rounded-xl bg-mint-soft px-3 py-2 text-sm">
+              <div className="flex flex-col gap-2 rounded-xl bg-mint-soft px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <span className="font-semibold text-slate-700">Refund amount (editable, max {money(maxRefund)})</span>
-                <NumberInput data-testid="return-refund" value={refund} onChange={setRefundCapped} className="w-32 rounded-control border border-mint/40 bg-white px-2 py-1.5 text-right text-sm font-bold tabular-nums" />
+                <NumberInput data-testid="return-refund" value={refund} onChange={setRefundCapped} className="w-full sm:w-32 rounded-control border border-mint/40 bg-white px-2 py-1.5 text-right text-sm font-bold tabular-nums" />
               </div>
 
               {settlement === "adjust_udhari" && Number(refund) > (customer?.totalPending || 0) && (
@@ -428,8 +428,8 @@ export default function Returns() {
               )}
 
               <div className="grid grid-cols-2 gap-2">
-                <button data-testid="preview-return-btn" data-flow-skip onClick={preview} className="flex items-center justify-center gap-2 rounded-control border border-mint/40 bg-mint-soft px-4 py-3 font-bold text-mint-dark active:scale-95"><Eye className="h-5 w-5" /> Preview <Kbd keys={KEYS.preview} /></button>
-                <button data-testid="submit-return-btn" data-flow-skip onClick={save} disabled={saving} className="flex items-center justify-center gap-2 rounded-control bg-mint px-4 py-3 font-bold text-white active:scale-95 disabled:opacity-60 hover:bg-mint-dark"><Save className="h-5 w-5" /> {saving ? "…" : "Save"} <Kbd keys={KEYS.save} tone="dark" /></button>
+                <button data-testid="preview-return-btn" data-flow-skip onClick={preview} className="ds-press flex min-h-[52px] items-center justify-center gap-2 rounded-control border border-mint/40 bg-mint-soft px-4 py-3 font-bold text-mint-dark lg:min-h-0"><Eye className="h-5 w-5" /> Preview <Kbd keys={KEYS.preview} /></button>
+                <button data-testid="submit-return-btn" data-flow-skip onClick={save} disabled={saving} className="ds-press flex min-h-[52px] items-center justify-center gap-2 rounded-control bg-mint px-4 py-3 font-bold text-white disabled:opacity-60 hover:bg-mint-dark lg:min-h-0"><Save className="h-5 w-5" /> {saving ? "…" : "Save"} <Kbd keys={KEYS.save} tone="dark" /></button>
               </div>
             </div>
           )}

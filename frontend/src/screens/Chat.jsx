@@ -210,7 +210,7 @@ export default function Chat() {
             type="button"
             data-testid="chat-clear"
             onClick={clearChat}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-border bg-white px-2.5 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-surface/30 hover:text-ink"
+            className="ds-press inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-control border border-border bg-white px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-surface/30 hover:text-ink lg:min-h-0 lg:px-2.5"
           >
             <Eraser className="h-3.5 w-3.5" />
             Clear
@@ -279,10 +279,10 @@ export default function Chat() {
                     </div>
                   )}
                   <div
-                    className={`rounded-control px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`px-3.5 py-2.5 text-sm leading-relaxed ${
                       isUser
-                        ? "bg-surface text-white"
-                        : "border border-border bg-white text-ink shadow-[0_1px_0_rgba(27,54,93,0.04)]"
+                        ? "rounded-2xl rounded-br-md bg-surface text-white"
+                        : "rounded-2xl rounded-bl-md border border-border bg-white text-ink shadow-[0_1px_0_rgba(27,54,93,0.04)]"
                     }`}
                   >
                     {isUser ? (
@@ -338,7 +338,7 @@ export default function Chat() {
               onClick={send}
               disabled={busy || !input.trim()}
               aria-label="Bhejo"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-mint text-white transition-transform active:scale-95 hover:bg-mint-dark disabled:opacity-40"
+              className="ds-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mint text-white hover:bg-mint-dark disabled:opacity-40"
             >
               <Send className="h-4 w-4 translate-x-px" />
             </button>

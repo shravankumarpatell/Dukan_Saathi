@@ -192,7 +192,7 @@ export default function Customers() {
               type="button"
               data-testid="tab-udhari"
               onClick={() => setTabAndParams("udhari")}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-control px-3 py-2 text-sm font-semibold transition-colors ${
+              className={`ds-press flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-control px-3 py-2 text-sm lg:min-h-0 font-semibold transition-colors ${
                 tab === "udhari" ? "bg-surface text-white" : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -204,7 +204,7 @@ export default function Customers() {
               type="button"
               data-testid="tab-customers"
               onClick={() => setTabAndParams("customers")}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-control px-3 py-2 text-sm font-semibold transition-colors ${
+              className={`ds-press flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-control px-3 py-2 text-sm lg:min-h-0 font-semibold transition-colors ${
                 tab === "customers" ? "bg-surface text-white" : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -227,7 +227,7 @@ export default function Customers() {
                   type="button"
                   data-testid={`role-filter-${f.id}`}
                   onClick={() => setRoleFilter(f.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`ds-press inline-flex min-h-[40px] items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs font-semibold transition-colors lg:min-h-0 lg:px-2.5 ${
                     active
                       ? "border-surface bg-surface text-white"
                       : "border-border bg-white text-ink hover:border-surface/40"
@@ -240,7 +240,7 @@ export default function Customers() {
                 </button>
               );
             })}
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
               <div className="ds-combo min-w-0 flex-1 sm:w-64 sm:flex-none">
                 <Search className="h-4 w-4 shrink-0 text-slate-400" />
                 <input
@@ -260,7 +260,7 @@ export default function Customers() {
                   type="button"
                   data-testid="add-customer-btn"
                   onClick={addCustomer}
-                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control bg-mint px-3 text-sm font-semibold text-white transition-transform active:scale-95 hover:bg-mint-dark"
+                  className="ds-press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-control bg-mint px-3 text-sm font-semibold text-white hover:bg-mint-dark lg:h-10"
                 >
                   <Plus className="h-4 w-4" />
                   <span className="hidden sm:inline">Add</span>

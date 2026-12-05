@@ -16,10 +16,40 @@ import { KEYS } from "@/lib/keymap";
 import { toast } from "sonner";
 import { Trash2, ShoppingCart, Calculator } from "lucide-react";
 
-const NUM = "w-full rounded-dense border border-border bg-panel px-1.5 py-1 text-sm text-right tabular-nums outline-none focus:border-mint";
-const FLD = "w-[4.25rem]";
-const FLD_RATE = "w-[5.25rem]";
-const FLD_AMT = "w-[6.25rem]";
+const NUM = "w-full min-h-[46px] rounded-dense border border-border bg-panel px-2 py-1 text-sm text-right tabular-nums outline-none focus:border-mint sm:min-h-0 sm:px-1.5";
+// Phones: a 2-column grid of full-width fields. sm+: the compact inline widths.
+const FLD = "w-full sm:w-[4.25rem]";
+const FLD_RATE = "w-full sm:w-[5.25rem]";
+const FLD_AMT = "w-full sm:w-[6.25rem]";
+
+/** +/- buttons for touch screens only (hidden when a mouse is the primary pointer). */
+function Stepper({ onStep, label, children }) {
+  return (
+    <div className="flex items-stretch gap-1">
+      <button
+        type="button"
+        data-flow-skip
+        tabIndex={-1}
+        aria-label={`Decrease ${label}`}
+        onClick={() => onStep(-1)}
+        className="ds-press hidden w-10 shrink-0 items-center justify-center rounded-dense border border-border bg-canvas text-lg font-bold text-ink [@media(pointer:coarse)]:flex"
+      >
+        −
+      </button>
+      <div className="min-w-0 flex-1">{children}</div>
+      <button
+        type="button"
+        data-flow-skip
+        tabIndex={-1}
+        aria-label={`Increase ${label}`}
+        onClick={() => onStep(1)}
+        className="ds-press hidden w-10 shrink-0 items-center justify-center rounded-dense border border-border bg-canvas text-lg font-bold text-ink [@media(pointer:coarse)]:flex"
+      >
+        +
+      </button>
+    </div>
+  );
+}
 
 const CART_SCOPE = "modal:bill-cart";
 
@@ -220,7 +250,7 @@ export default function BillCartDialog({
               itemsRef.current = el;
             }}
             onKeyDown={handleContainerKeyDown}
-            className="max-h-[60vh] space-y-2 overflow-y-auto"
+            className="max-h-[56dvh] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5"
           >
             {items.length === 0 && (
               <p className="py-8 text-center text-sm text-slate-400" data-testid="bill-cart-empty">
@@ -241,9 +271,9 @@ export default function BillCartDialog({
                 <div
                   key={`${it.productId}-${i}`}
                   data-testid={`bill-item-${i}`}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border border-border px-2.5 py-2"
+                  className="relative flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-canvas/30 px-3 py-3 pr-12 sm:rounded-control sm:bg-transparent sm:px-2.5 sm:py-2 sm:pr-2.5"
                 >
-                  <div className="min-w-0 flex-1 basis-36">
+                  <div className="min-w-0 flex-1 basis-full sm:basis-36">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <p className="min-w-0 truncate text-sm font-semibold text-slate-900" title={it.name}>
                         {it.name}
@@ -255,6 +285,11 @@ export default function BillCartDialog({
                     <p className="truncate text-[11px] text-slate-400" title={productMetaLine(it)}>
                       {productMetaLine(it)}
                     </p>
+                    {!over && type === "sale" && (
+                      <p className="mt-0.5 text-[11px] font-medium text-ink-muted sm:hidden" data-testid={`item-stock-left-${i}`}>
+                        Stock: {formatAvailLabel(p, availPieces, it.unit)}
+                      </p>
+                    )}
                     {over && (
                       <p className="mt-0.5 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900" data-testid={`item-over-stock-${i}`}>
                         Stock se zyada · bacha {formatAvailLabel(p, availPieces, it.unit)}
@@ -262,29 +297,39 @@ export default function BillCartDialog({
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-end gap-1.5">
+                  <div className="grid w-full shrink-0 grid-cols-2 items-end gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-1.5">
                     <div className={FLD}>
-                      <label className="text-[10px] leading-none text-slate-500">{qtyFieldLabel(it, it.unit)}</label>
-                      <NumberInput
-                        data-testid={`item-qty-${i}`}
-                        data-row={i}
-                        data-cell="qty"
-                        value={it.qty}
-                        onChange={(v) => updItemQty(i, "qty", v)}
-                        className={NUM}
-                      />
+                      <label className="text-[11px] leading-none text-slate-500 sm:text-[10px]">{qtyFieldLabel(it, it.unit)}</label>
+                      <Stepper
+                        label="quantity"
+                        onStep={(d) => updItemQty(i, "qty", String(Math.max(0, (Number(it.qty) || 0) + d)))}
+                      >
+                        <NumberInput
+                          data-testid={`item-qty-${i}`}
+                          data-row={i}
+                          data-cell="qty"
+                          value={it.qty}
+                          onChange={(v) => updItemQty(i, "qty", v)}
+                          className={NUM}
+                        />
+                      </Stepper>
                     </div>
                     {tile && (
                       <div className={FLD}>
-                        <label className="text-[10px] leading-none text-slate-500">Pcs</label>
-                        <NumberInput
-                          data-testid={`item-pieces-${i}`}
-                          data-row={i}
-                          data-cell="pieces"
-                          value={it.pieces}
-                          onChange={(v) => updItemQty(i, "pieces", v)}
-                          className={NUM}
-                        />
+                        <label className="text-[11px] leading-none text-slate-500 sm:text-[10px]">Pcs</label>
+                        <Stepper
+                          label="pieces"
+                          onStep={(d) => updItemQty(i, "pieces", String(Math.max(0, (Number(it.pieces) || 0) + d)))}
+                        >
+                          <NumberInput
+                            data-testid={`item-pieces-${i}`}
+                            data-row={i}
+                            data-cell="pieces"
+                            value={it.pieces}
+                            onChange={(v) => updItemQty(i, "pieces", v)}
+                            className={NUM}
+                          />
+                        </Stepper>
                       </div>
                     )}
                     <div className={FLD_RATE}>
@@ -298,8 +343,8 @@ export default function BillCartDialog({
                         className={NUM}
                       />
                     </div>
-                    <div className={FLD_AMT}>
-                      <label className="text-[10px] leading-none text-slate-500">Amount</label>
+                    <div className={`${FLD_AMT} ${tile ? "" : "col-span-2 sm:col-span-1"}`}>
+                      <label className="text-[11px] leading-none text-slate-500 sm:text-[10px]">Amount</label>
                       <NumberInput
                         data-testid={`item-amount-${i}`}
                         data-row={i}
@@ -324,9 +369,10 @@ export default function BillCartDialog({
                             size: it.size || "",
                           },
                         })}
-                        className="mb-0.5 rounded-lg p-1.5 text-mint hover:bg-mint-soft"
+                        className="col-span-2 mb-0.5 flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-mint/30 p-1.5 text-sm font-semibold text-mint hover:bg-mint-soft sm:col-span-1 sm:min-h-0 sm:border-0 sm:text-xs"
                       >
                         <Calculator className="h-4 w-4" />
+                        <span className="sm:hidden">Sq-ft calculator</span>
                       </button>
                     )}
                   </div>
@@ -336,7 +382,8 @@ export default function BillCartDialog({
                     data-flow-skip
                     onClick={() => delItem(i)}
                     title={`Delete (${KEYS.deleteRow})`}
-                    className="shrink-0 rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
+                    aria-label={`Remove ${it.name}`}
+                    className="absolute right-1.5 top-1.5 flex h-10 w-10 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 sm:static sm:h-auto sm:w-auto sm:shrink-0 sm:p-1.5"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -358,7 +405,7 @@ export default function BillCartDialog({
               data-testid="bill-cart-close"
               data-flow-skip
               onClick={onClose}
-              className="rounded-control border border-border bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas"
+              className="min-h-[46px] rounded-control border border-border bg-white px-5 py-2 text-sm font-semibold text-ink hover:bg-canvas sm:min-h-0 sm:px-4"
             >
               Close <Kbd keys={KEYS.cancel} />
             </button>

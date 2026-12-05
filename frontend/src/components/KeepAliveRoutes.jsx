@@ -88,7 +88,8 @@ export default function KeepAliveRoutes() {
               className={
                 // Only when active: `flex` would override HTML `hidden` (display:none)
                 // and leak Chat onto every other route after visiting /chat.
-                path === "/chat" && active ? "flex h-full min-h-0 flex-col" : undefined
+                // `ds-page` replays each time a kept-alive page is shown again (display none → block).
+                path === "/chat" && active ? "ds-page flex h-full min-h-0 flex-col" : active ? "ds-page" : undefined
               }
             >
               {/* One crashed screen must not take the sidebar / other screens down. */}

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef } from "react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useVisibleOpen } from "@/context/PageKeepAliveContext";
 import { useHotkeyScope, useHotkeys } from "@/hooks/useHotkeys";
 import { KEYS } from "@/lib/keymap";
-import { Download } from "lucide-react";
+import { Download, X } from "lucide-react";
 
 /**
  * Floating PDF preview. Esc / overlay / X closes.
@@ -122,7 +122,9 @@ export default function PdfViewerDialog({
       <DialogContent
         ref={shellRef}
         tabIndex={-1}
-        className="max-w-3xl p-2 outline-none"
+        hideClose
+        hideHandle
+        className="flex h-[min(92dvh,900px)] max-h-[92dvh] max-w-3xl flex-col gap-0 overflow-hidden p-0 outline-none"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           // Capture page focus here — before we move it onto the shell.
@@ -149,13 +151,35 @@ export default function PdfViewerDialog({
         }}
         data-testid="pdf-viewer-dialog"
       >
-        <DialogTitle className="sr-only">{title}</DialogTitle>
+        {/* Close lives in this bar, above the iframe. The browser PDF toolbar is
+            dark, so the old floating X sat on it and disappeared. */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-panel px-3 py-2.5 sm:px-4">
+          <DialogTitle className="min-w-0 truncate text-sm font-semibold text-ink">{title}</DialogTitle>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              data-testid="pdf-download-btn"
+              onClick={download}
+              className="inline-flex h-9 items-center gap-1.5 rounded-control border border-border bg-canvas px-2.5 text-xs font-semibold text-ink hover:bg-mint-soft active:scale-95"
+              title={filename}
+            >
+              <Download className="h-3.5 w-3.5" /> Download
+            </button>
+            <DialogClose
+              data-testid="pdf-viewer-close"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-[#ffffff] text-[#0f172a] shadow-sm hover:bg-canvas focus:outline-none focus:ring-2 focus:ring-mint"
+            >
+              <X className="h-4 w-4" />
+              <span className="sr-only">Close</span>
+            </DialogClose>
+          </div>
+        </div>
         {url && (
           <iframe
             title={title}
             src={url}
             tabIndex={-1}
-            className="h-[80vh] w-full rounded-md"
+            className="min-h-0 w-full flex-1 bg-[#ffffff]"
             data-testid={testId}
             onMouseDown={(e) => {
               // Cancel focus transfer into the PDF viewer so Esc keeps working.
@@ -164,17 +188,6 @@ export default function PdfViewerDialog({
             }}
           />
         )}
-        <div className="flex items-center justify-end gap-2 px-2 pb-1">
-          <button
-            type="button"
-            data-testid="pdf-download-btn"
-            onClick={download}
-            className="inline-flex items-center gap-1.5 rounded-control border border-border bg-white px-2.5 py-1 text-xs font-semibold text-ink hover:bg-canvas active:scale-95"
-            title={filename}
-          >
-            <Download className="h-3.5 w-3.5" /> Download
-          </button>
-        </div>
       </DialogContent>
     </Dialog>
   );

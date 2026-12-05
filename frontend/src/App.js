@@ -77,9 +77,9 @@ function Shell() {
   // Enforce onboarding for new signups (require at least a phone number)
   if (!shop.phone) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center bg-canvas px-4">
-        <ThemeToggle className="absolute right-4 top-4" />
-        <div className="w-full max-w-xl">
+      <div className="relative flex min-h-[100dvh] items-start justify-center bg-canvas px-4 py-16 sm:items-center">
+        <ThemeToggle className="ds-tap absolute right-4 top-4" />
+        <div className="w-full max-w-xl pb-16 lg:pb-0">
           <Settings isOnboarding={true} />
         </div>
       </div>

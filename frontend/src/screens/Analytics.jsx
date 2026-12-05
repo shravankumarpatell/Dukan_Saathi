@@ -29,6 +29,17 @@ import { buildShopInsights, pctChange, rangeForGrain } from "@/lib/shopInsights"
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useTheme } from "@/context/ThemeContext";
 import { Printer, TrendingDown, TrendingUp } from "lucide-react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+
+/** 12500 → 12.5k, 250000 → 2.5L. Keeps the Y axis narrow on phones. */
+function compactNum(v) {
+  const n = Number(v) || 0;
+  const a = Math.abs(n);
+  if (a >= 10000000) return `${+(n / 10000000).toFixed(1)}Cr`;
+  if (a >= 100000) return `${+(n / 100000).toFixed(1)}L`;
+  if (a >= 1000) return `${+(n / 1000).toFixed(1)}k`;
+  return String(n);
+}
 
 const GRAINS = [
   { value: "day", label: "Daily" },
@@ -67,6 +78,7 @@ function useChartTheme() {
 export default function Analytics() {
   const { invoices, products, expenses, customers, shop } = useApp();
   const chart = useChartTheme();
+  const phone = useMediaQuery("(max-width: 639px)");
   const [grain, setGrain] = useState("day");
   const [dayYmd, setDayYmd] = useState(() => toYMD(new Date()));
   const [monthYm, setMonthYm] = useState(() => toYM(new Date()));
@@ -142,7 +154,7 @@ export default function Analytics() {
   return (
     <div className="space-y-5 ds-fade" data-testid="analytics-page">
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <div className="flex flex-col items-stretch gap-2 sm:items-end">
+        <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end">
           <div ref={grainRef} data-testid="range-select">
             <SegmentedControl
               value={grain}
@@ -172,7 +184,7 @@ export default function Analytics() {
             type="button"
             data-testid="analytics-print-summary"
             onClick={openActivity}
-            className="flex items-center justify-center gap-2 rounded-control bg-surface px-4 py-2 text-sm font-semibold text-white active:scale-95"
+            className="ds-press flex min-h-[44px] w-full items-center justify-center gap-2 rounded-control bg-surface px-4 py-2 text-sm font-semibold text-white sm:w-auto lg:min-h-0"
           >
             <Printer className="h-4 w-4" /> Aaj ki activity <Kbd keys={KEYS.preview} tone="dark" />
           </button>
@@ -222,11 +234,11 @@ export default function Analytics() {
               {chartTitle}. {insights.series.map((r) => `${r.label}: kamai ${money(r.kamai || 0)}, karcha ${money(r.karcha || 0)}, bachat ${money(r.bachat || 0)}`).join(". ")}.
             </p>
             <div aria-hidden="true">
-              <ResponsiveContainer width="100%" height={260}>
-                <ComposedChart data={insights.series}>
+              <ResponsiveContainer width="100%" height={phone ? 230 : 260}>
+                <ComposedChart data={insights.series} margin={phone ? { left: -8, right: 4, top: 4 } : undefined}>
                   <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
-                  <XAxis dataKey="label" fontSize={11} stroke={chart.axis} />
-                  <YAxis fontSize={11} stroke={chart.axis} />
+                  <XAxis dataKey="label" fontSize={11} stroke={chart.axis} interval="preserveStartEnd" minTickGap={phone ? 14 : 5} />
+                  <YAxis fontSize={11} stroke={chart.axis} width={phone ? 40 : 60} tickFormatter={compactNum} />
                   <Tooltip formatter={(v, name) => [money(v), name]} contentStyle={{ backgroundColor: chart.tooltipBg, borderColor: chart.tooltipBorder, color: chart.tooltipFg }} />
                   <Legend />
                   <Bar dataKey="kamai" name="Kamai" fill="#2563EB" radius={[4, 4, 0, 0]} />
@@ -257,10 +269,10 @@ export default function Analytics() {
           </p>
           <div aria-hidden="true">
             <ResponsiveContainer width="100%" height={180}>
-              <ComposedChart data={insights.weekdays}>
+              <ComposedChart data={insights.weekdays} margin={phone ? { left: -8, right: 4, top: 4 } : undefined}>
                 <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
                 <XAxis dataKey="name" fontSize={11} stroke={chart.axis} />
-                <YAxis fontSize={11} stroke={chart.axis} />
+                <YAxis fontSize={11} stroke={chart.axis} width={phone ? 40 : 60} tickFormatter={compactNum} />
                 <Tooltip formatter={(v) => money(v)} contentStyle={{ backgroundColor: chart.tooltipBg, borderColor: chart.tooltipBorder, color: chart.tooltipFg }} />
                 <Bar dataKey="kamai" name="Avg kamai" fill={chart.navy} radius={[4, 4, 0, 0]} />
               </ComposedChart>

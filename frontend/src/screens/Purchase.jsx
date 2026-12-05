@@ -183,10 +183,10 @@ export default function Purchase() {
   const balance = money(totals.grandTotal - ((Number(cash) || 0) + (Number(online) || 0)));
 
   return (
-    <div ref={containerRef} onKeyDown={handleKeyDown} className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
+    <div ref={containerRef} onKeyDown={handleKeyDown} className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold text-ink">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 font-display text-xl font-bold text-ink">
             <ShoppingBag className="h-5 w-5" /> Purchase bill
           </h1>
           <p className="mt-1 max-w-xl text-sm text-slate-500">
@@ -207,7 +207,7 @@ export default function Purchase() {
             data-flow-skip
             disabled={reading}
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-control border border-border bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-slate-50 disabled:opacity-60"
+            className="ds-press inline-flex min-h-[44px] items-center gap-2 rounded-control border border-border bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-slate-50 disabled:opacity-60"
           >
             {reading ? <FileImage className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
             {reading ? "Padh rahe hain…" : "Upload invoice"}
@@ -215,7 +215,7 @@ export default function Purchase() {
         </div>
       </div>
 
-      <div className="space-y-4 rounded-card border border-border bg-white p-4">
+      <div className="ds-panel space-y-4 p-3.5 sm:p-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-ink">Supplier</span>
@@ -241,29 +241,35 @@ export default function Purchase() {
         </div>
 
         <div className="space-y-2">
-          <div className="grid grid-cols-[1fr_5.5rem_6.5rem_2rem] gap-2 text-xs font-medium text-slate-500">
+          <div className="hidden grid-cols-[1fr_5.5rem_6.5rem_2rem] gap-2 text-xs font-medium text-slate-500 sm:grid">
             <span>Item</span>
             <span className="text-right">Qty</span>
             <span className="text-right">Rate</span>
             <span />
           </div>
           {lines.map((line) => (
-            <div key={line.id} className="grid grid-cols-[1fr_5.5rem_6.5rem_2rem] items-center gap-2">
+            // Phone: each line is a small card (name on top, qty / rate / remove below).
+            <div
+              key={line.id}
+              className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-2 rounded-xl border border-border bg-canvas/30 p-2.5 sm:grid-cols-[minmax(0,1fr)_5.5rem_6.5rem_2rem] sm:border-0 sm:bg-transparent sm:p-0"
+            >
               <input
                 value={line.name}
                 onChange={(e) => setLine(line.id, { name: e.target.value })}
-                className="ds-field w-full"
+                className="ds-field col-span-3 w-full sm:col-span-1"
                 placeholder="Item name"
                 maxLength={120}
               />
               <NumberInput
                 value={line.qty}
                 onChange={(v) => setLine(line.id, { qty: v })}
+                placeholder="Qty"
                 className="ds-field w-full text-right tabular-nums"
               />
               <NumberInput
                 value={line.rate}
                 onChange={(v) => setLine(line.id, { rate: v })}
+                placeholder="Rate ₹"
                 className="ds-field w-full text-right tabular-nums"
               />
               <button
@@ -271,7 +277,7 @@ export default function Purchase() {
                 data-flow-skip
                 aria-label="Remove line"
                 onClick={() => setLines((rows) => (rows.length === 1 ? [blankLine()] : rows.filter((r) => r.id !== line.id)))}
-                className="inline-flex h-9 w-8 items-center justify-center text-slate-400 hover:text-rose-600"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-control text-slate-400 hover:bg-rose-50 hover:text-rose-600 sm:h-9 sm:w-8"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -281,7 +287,7 @@ export default function Purchase() {
             type="button"
             data-flow-skip
             onClick={() => setLines((rows) => [...rows, blankLine()])}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-mint-dark"
+            className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-mint-dark lg:min-h-0"
           >
             <Plus className="h-4 w-4" /> Add line
           </button>
@@ -344,7 +350,7 @@ export default function Purchase() {
             data-flow-skip
             disabled={saving}
             onClick={save}
-            className="inline-flex items-center gap-2 rounded-control bg-mint px-4 py-2.5 text-sm font-semibold text-white hover:bg-mint-dark disabled:opacity-60"
+            className="ds-press inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control bg-mint px-4 py-2.5 text-sm font-semibold text-white hover:bg-mint-dark disabled:opacity-60 sm:w-auto"
           >
             Save purchase <Kbd keys={KEYS.save} tone="dark" />
           </button>

@@ -26,7 +26,7 @@ const CommandDialog = ({
   return (
     <Dialog {...props}>
       <DialogContent
-        className="ds-palette-dialog overflow-hidden !border-0 p-0 shadow-2xl [outline:none] sm:max-w-xl"
+        className="ds-palette-dialog overflow-hidden !border-0 p-0 shadow-2xl [outline:none] max-sm:bottom-auto max-sm:top-0 max-sm:rounded-b-3xl max-sm:rounded-t-none max-sm:data-[state=closed]:slide-out-to-top max-sm:data-[state=open]:slide-in-from-top sm:max-w-xl"
         onEscapeKeyDown={onEscapeKeyDown}
       >
         <DialogTitle className="sr-only">Search</DialogTitle>

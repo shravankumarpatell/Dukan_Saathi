@@ -42,9 +42,10 @@ export const metadata = {
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
+  // The on-screen keyboard shrinks the layout viewport, so bottom sheets and sticky
+  // bars stay above it instead of being hidden underneath.
+  interactiveWidget: "resizes-content",
   themeColor: "#2563EB",
 };
 

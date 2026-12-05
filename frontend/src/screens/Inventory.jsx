@@ -211,8 +211,8 @@ export default function Inventory() {
   return (
     <div className="ds-fade" data-testid="inventory-page">
       <div className="ds-panel overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-slate-100 p-3">
-          <div className="ds-combo min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
+          <div className="ds-combo min-w-0 flex-1 basis-full sm:basis-0">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
             <input
               ref={searchRef}
@@ -237,8 +237,8 @@ export default function Inventory() {
             )}
             <Kbd keys={KEYS.focusSearch} />
           </div>
-          <span className="hidden shrink-0 font-mono text-xs tabular-nums text-slate-400 sm:inline">
-            {list.length}
+          <span className="shrink-0 font-mono text-xs tabular-nums text-slate-400 max-sm:mr-auto" data-testid="stock-count">
+            {list.length} items
           </span>
 
           <DropdownMenu>
@@ -246,7 +246,7 @@ export default function Inventory() {
               <button
                 type="button"
                 data-testid="stock-filter-btn"
-                className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border px-3 text-sm font-semibold transition-colors ${
+                className={`inline-flex h-11 shrink-0 lg:h-10 items-center gap-1.5 whitespace-nowrap rounded-control border px-3 text-sm font-semibold transition-colors ${
                   cats.size ? "border-mint bg-mint-soft text-mint-dark" : "border-border text-ink hover:bg-slate-50"
                 }`}
               >
@@ -300,7 +300,7 @@ export default function Inventory() {
               <button
                 type="button"
                 data-testid="stock-sort-btn"
-                className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border px-3 text-sm font-semibold transition-colors ${
+                className={`inline-flex h-11 shrink-0 lg:h-10 items-center gap-1.5 whitespace-nowrap rounded-control border px-3 text-sm font-semibold transition-colors ${
                   sortKey !== "smart" ? "border-mint bg-mint-soft text-mint-dark" : "border-border text-ink hover:bg-slate-50"
                 }`}
               >
@@ -324,7 +324,7 @@ export default function Inventory() {
             type="button"
             data-testid="bulk-upload-btn"
             onClick={() => navigate("/bulk")}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control bg-mint px-3 text-sm font-semibold text-white transition-transform active:scale-95 hover:bg-mint-dark"
+            className="inline-flex h-11 shrink-0 lg:h-10 items-center gap-1.5 whitespace-nowrap rounded-control bg-mint px-3 text-sm font-semibold text-white transition-transform active:scale-95 hover:bg-mint-dark"
           >
             <Upload className="h-4 w-4" />
             Add Stock
