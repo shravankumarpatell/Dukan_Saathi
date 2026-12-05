@@ -535,7 +535,7 @@ export default function NewBill() {
     if (cashOnline > round2(totals.grandTotal) + 0.01) {
       return toast.error("Cash + Online bill total se zyada nahi ho sakta");
     }
-    {
+    if (!allowNegativeStock) {
       const byProduct = {};
       for (const it of items) {
         byProduct[it.productId] = (byProduct[it.productId] || 0) + lineSoldQty(it, products.find((x) => x.id === it.productId) || it);

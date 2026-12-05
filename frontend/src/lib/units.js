@@ -376,7 +376,9 @@ export function derivedSqftRateLabel(product, rate) {
 export function formatStockLabel(product, piecesBreakdownFn) {
   const total = stockOnHand(product);
   if (isPieceUnit(product)) return `${Math.round(total)} pcs`;
-  if (!usesPieceStock(product)) return `${fmtQtyNumber(total)} ${unitShort(product?.unit)}`;
+  if (!usesPieceStock(product) || total < 0) {
+    return `${fmtQtyNumber(total)} ${unitShort(product?.unit || "box")}`;
+  }
   const ppb = piecesPerBoxOf(product);
   if (typeof piecesBreakdownFn === "function") {
     const bd = piecesBreakdownFn(total, ppb);

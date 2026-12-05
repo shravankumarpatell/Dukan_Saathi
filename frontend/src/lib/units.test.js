@@ -2,7 +2,7 @@ import {
   UNIT_BOX, UNIT_PIECE,
   applyCatalogCategoryChange, applyCatalogUnitChange, normalizeProductUnitFields, productMetaLine,
   isTileOnlyCatalogField, unitKindChipClass, CONTRACTOR_CHIP, formatQtyLabel,
-  allowsDecimalQty, clampSaleQtyFields,
+  allowsDecimalQty, clampSaleQtyFields, formatStockLabel,
   catalogShowsSize, catalogShowsPpb, isSlabProduct,
 } from "./units";
 import { itemAmount } from "./calc";
@@ -154,5 +154,10 @@ describe("decimal qty", () => {
       qty: "", pieces: "", field: "qty", raw: "2.8", availPieces: 10, lineUnit: "bag",
     });
     expect(bag.qty).toBe("2");
+  });
+
+  it("shows a negative on-hand quantity", () => {
+    expect(formatStockLabel({ unit: "sqft", category: "natural_stone", stockQty: -90.5 })).toBe("-90.5 sq.ft");
+    expect(formatStockLabel({ unit: "piece", stockQty: -3 })).toBe("-3 pcs");
   });
 });

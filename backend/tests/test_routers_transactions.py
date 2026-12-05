@@ -199,6 +199,51 @@ class TestInvoiceCreation:
         assert sold.status_code == 201, sold.text
         stock = _get_product(client, headers, product["id"])
         assert stock["stockQty"] == -2
+        again = client.post("/api/invoices", json={
+            "type": "sale",
+            "items": [{
+                "productId": product["id"],
+                "name": product["name"],
+                "qty": 1,
+                "pieces": 0,
+                "unit": "piece",
+                "rate": 100,
+                "piecesPerBox": 1,
+            }],
+            "gstEnabled": False,
+            "payments": [],
+        }, headers=headers)
+        assert again.status_code == 201, again.text
+        stock = _get_product(client, headers, product["id"])
+        assert stock["stockQty"] == -3
+
+    def test_sqft_sale_goes_negative(self, client):
+        headers, _ = auth_header()
+        _create_shop(client, headers)
+        on = client.put("/api/shops/me", json={"allowNegativeStock": True}, headers=headers)
+        assert on.status_code == 200
+        product = _create_product(
+            client, headers,
+            name="R-Black", unit="sqft", category="natural_stone",
+            stockQty=50, sellPrice=45,
+        )
+        sold = client.post("/api/invoices", json={
+            "type": "sale",
+            "items": [{
+                "productId": product["id"],
+                "name": product["name"],
+                "qty": 140.5,
+                "pieces": 0,
+                "unit": "sqft",
+                "rate": 45,
+                "piecesPerBox": 1,
+            }],
+            "gstEnabled": False,
+            "payments": [],
+        }, headers=headers)
+        assert sold.status_code == 201, sold.text
+        stock = _get_product(client, headers, product["id"])
+        assert stock["stockQty"] == -90.5
 
 
 class TestReturnSettlements:
