@@ -899,13 +899,10 @@ export function generateDailySummaryPDF(
   return emit(doc, output, filename);
 }
 
-/** Problems that would block "Confirm batch" for a single Add Stock row. */
+/** A row can be saved with only a name. Other catalog fields are optional. */
 export function stockIntakeRowIssues(row) {
   const issues = [];
   if (!String(row?.name || "").trim()) issues.push("Name");
-  if (!(Number(row?.qty) > 0)) issues.push("Qty");
-  if (catalogShowsSize(row) && !String(row?.size || "").trim()) issues.push("Size");
-  if (catalogShowsPpb(row) && !(Number(row?.piecesPerBox) > 0)) issues.push("Pcs/box");
   return issues;
 }
 

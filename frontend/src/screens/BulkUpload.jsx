@@ -222,22 +222,15 @@ export default function BulkUpload() {
   };
 
   const confirmBatch = useCallback(() => {
-    const validRows = rows.filter(r => r.name?.trim() || r.code?.trim() || r.qty?.toString().trim());
-
-    if (validRows.length === 0) return toast.error("Please enter at least one valid product");
-
-    const hasErrors = validRows.some(r => !r.name?.trim() || !r.qty?.toString().trim());
-    if (hasErrors) return toast.error("Name and Qty are required for all entered products");
-
-    const tileMissingSize = validRows.some(
-      (r) => catalogShowsSize(r) && !String(r.size || "").trim()
+    const touched = rows.filter((r) =>
+      r.name?.trim() || r.code?.trim() || r.company?.trim()
+      || String(r.qty ?? "").trim() || String(r.price ?? "").trim()
+      || String(r.size ?? "").trim() || String(r.piecesPerBox ?? "").trim()
     );
-    if (tileMissingSize) return toast.error("Tiles ke liye size choose karein");
-
-    const tileMissingPpb = validRows.some(
-      (r) => catalogShowsPpb(r) && !(Number(r.piecesPerBox) > 0)
-    );
-    if (tileMissingPpb) return toast.error("Tiles ke liye Pieces/box daaliye");
+    if (touched.length === 0 || touched.some((r) => !r.name?.trim())) {
+      return toast.error("Item ka naam daaliye");
+    }
+    const validRows = touched;
 
     setDraft({
       kind: "bulk_stock", rows: validRows.map((r) => ({

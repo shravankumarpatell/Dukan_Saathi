@@ -353,7 +353,7 @@ export default function SlabEstimate() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="slab-vehicle">Vehicle No</label>
-            <input id="slab-vehicle" data-testid="slab-vehicle" value={form.vehicleNo} onChange={(e) => patch({ vehicleNo: e.target.value })} className={FLD} placeholder="Vehicle number" />
+            <input id="slab-vehicle" data-testid="slab-vehicle" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={form.vehicleNo} onChange={(e) => patch({ vehicleNo: e.target.value.toUpperCase() })} className={`${FLD} uppercase`} placeholder="RJ46UA0249" />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="slab-lot">Lot No</label>

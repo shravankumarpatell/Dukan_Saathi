@@ -147,12 +147,6 @@ export default function Inventory() {
   const save = useCallback(async () => {
     if (!form?.id) return;
     if (!form.name) return toast.error("Product ka naam daaliye");
-    if (catalogShowsPpb(form) && !(Number(form.piecesPerBox) > 0)) {
-      return toast.error("Tiles ke liye pieces / box daaliye");
-    }
-    if (catalogShowsSize(form) && !String(form.size || "").trim()) {
-      return toast.error("Size choose karein");
-    }
     let clean = { ...form };
     NUMERIC.forEach((k) => (clean[k] = Number(clean[k]) || 0));
     clean = normalizeProductUnitFields(clean);

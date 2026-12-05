@@ -60,7 +60,7 @@ export function normalizeSlabForm(raw) {
     partyName: String(raw.partyName || ""),
     quality: String(raw.quality || ""),
     productId: String(raw.productId || ""),
-    vehicleNo: String(raw.vehicleNo || ""),
+    vehicleNo: String(raw.vehicleNo || "").toUpperCase(),
     lotNo: String(raw.lotNo || ""),
     date: String(raw.date || base.date),
   };

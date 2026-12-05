@@ -146,7 +146,7 @@ CATEGORIES: dict[str, dict] = {
     "plumbing_fittings": {
         "label": "Bathroom & plumbing fittings",
         "short": "Fittings",
-        "suggestedUnits": ["piece", "set"],
+        "suggestedUnits": ["piece", "set", "pair"],
         "defaultUnit": "piece",
         "needsSize": False,
         "needsPpb": False,
@@ -196,7 +196,7 @@ CATEGORIES: dict[str, dict] = {
     "tile_installation": {
         "label": "Tile installation materials",
         "short": "Install",
-        "suggestedUnits": ["bag", "kg", "litre", "piece", "box"],
+        "suggestedUnits": ["bag", "kg", "pack", "litre", "piece", "box"],
         "defaultUnit": "bag",
         "needsSize": False,
         "needsPpb": False,
@@ -213,7 +213,7 @@ CATEGORIES: dict[str, dict] = {
     "flooring_alternatives": {
         "label": "Flooring & wall alternatives",
         "short": "Flooring",
-        "suggestedUnits": ["sqft", "box", "piece"],
+        "suggestedUnits": ["sqft", "sqm", "box", "piece"],
         "defaultUnit": "box",
         "needsSize": True,
         "needsPpb": True,
@@ -237,7 +237,7 @@ CATEGORIES: dict[str, dict] = {
     "plumbing_construction": {
         "label": "Plumbing / construction products",
         "short": "Plumbing",
-        "suggestedUnits": ["piece", "mtr", "ft", "kg", "box"],
+        "suggestedUnits": ["piece", "mtr", "ft", "rft", "kg", "box", "bag", "litre", "pack", "roll"],
         "defaultUnit": "mtr",
         "needsSize": False,
         "needsPpb": False,
@@ -245,7 +245,7 @@ CATEGORIES: dict[str, dict] = {
     "hardware": {
         "label": "Hardware / miscellaneous",
         "short": "Hardware",
-        "suggestedUnits": ["piece", "box", "pack", "mtr", "kg"],
+        "suggestedUnits": ["piece", "pair", "set", "box", "pack", "mtr", "kg", "roll"],
         "defaultUnit": "piece",
         "needsSize": False,
         "needsPpb": False,

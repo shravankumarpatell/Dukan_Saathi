@@ -90,7 +90,7 @@ export default function NewBill() {
   const [customerPhone, setCustomerPhone] = useState(s?.customerPhone || "");
   const [isContractor, setIsContractor] = useState(s?.isContractor || false);
   const [siteNote, setSiteNote] = useState(s?.siteNote || "");
-  const [vehicleNo, setVehicleNo] = useState(s?.vehicleNo || "");
+  const [vehicleNo, setVehicleNo] = useState(() => String(s?.vehicleNo || "").toUpperCase());
   const [gstEnabled, setGstEnabled] = useState(s?.gstEnabled ?? (shop?.gstEnabled ?? true));
   const [gstRate, setGstRate] = useState(s?.gstRate ?? 18);
   const [discount, setDiscount] = useState(s?.discount || { type: "flat", value: "" });
@@ -137,7 +137,7 @@ export default function NewBill() {
       );
       setSelectedCustomer(hit || null);
     }
-    if (pending.vehicleNo) setVehicleNo(pending.vehicleNo);
+    if (pending.vehicleNo) setVehicleNo(String(pending.vehicleNo).toUpperCase());
     if (Array.isArray(pending.items) && pending.items.length) {
       setItems((prev) => [...prev, ...pending.items]);
     }
@@ -699,10 +699,13 @@ export default function NewBill() {
                     <input
                       data-testid="vehicle-no"
                       autoComplete="off"
+                      autoCapitalize="characters"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={vehicleNo}
-                      onChange={(e) => setVehicleNo(e.target.value)}
-                      placeholder="Vehicle number"
-                      className="ds-bare-input text-sm placeholder:text-slate-400"
+                      onChange={(e) => setVehicleNo(e.target.value.toUpperCase())}
+                      placeholder="RJ46UA0249"
+                      className="ds-bare-input text-sm uppercase placeholder:text-slate-400 placeholder:normal-case"
                     />
                   </div>
                 </div>

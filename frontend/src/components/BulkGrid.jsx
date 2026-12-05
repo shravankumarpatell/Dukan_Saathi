@@ -24,7 +24,7 @@ import {
   UNIT_BOX, applyCatalogCategoryChange, applyCatalogUnitChange,
   catalogShowsPpb, catalogShowsSize, catalogUnitForCategory, isBoxUnit, isTileOnlyCatalogField,
 } from "@/lib/units";
-import { CATEGORIES, CATEGORY_CODES, UNITS, allowsDecimalQty, suggestedUnits } from "@/lib/uom";
+import { CATEGORIES, CATEGORY_CODES, UNITS, allowsDecimalQty, categoryOptionLabel, suggestedUnits, unitSelectCodes } from "@/lib/uom";
 
 // Type first so the cashier picks tiles/sanitary before filling the row.
 const FIELDS = ["category", "unit", "name", "code", "company", "size", "piecesPerBox", "qty", "price"];
@@ -40,7 +40,6 @@ const HEADER_LABELS = {
   qty: "Qty",
   price: "Price",
 };
-const REQUIRED_HEADERS = new Set(["unit", "name", "qty"]);
 
 export const emptyRow = (id) => ({
   id, name: "", code: "", company: "", size: "",
@@ -339,7 +338,7 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
 
   // ── Bulk edit: field / value / apply ──
   const bulkUnitOptions = useMemo(
-    () => [...new Set(rows.flatMap((r) => suggestedUnits(r.category)))],
+    () => [...new Set(rows.flatMap((r) => unitSelectCodes(r.category || "tiles")))],
     [rows],
   );
 
@@ -410,7 +409,7 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
   const renderCell = (r, field, fieldIdx, index, mobile) => {
     const showSize = catalogShowsSize(r);
     const showPpb = catalogShowsPpb(r);
-    const unitOptions = suggestedUnits(r.category);
+    const unitOptions = unitSelectCodes(r.category);
     const base = mobile
       ? "min-h-11 w-full rounded-control border border-border bg-panel px-3 py-2 text-sm text-ink outline-none focus:border-mint focus:ring-2 focus:ring-mint/20"
       : "min-h-11 w-full rounded-control border border-transparent bg-transparent px-2 py-2 text-sm text-ink focus:border-mint focus:bg-panel focus:ring-2 focus:ring-mint/20 outline-none transition-all placeholder:text-slate-300";
@@ -430,7 +429,7 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
           className={selectCls}
         >
           {CATEGORY_CODES.map((code) => (
-            <option key={code} value={code}>{CATEGORIES[code].short}</option>
+            <option key={code} value={code}>{categoryOptionLabel(code)}</option>
           ))}
         </select>
       );
@@ -491,7 +490,7 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
         }}
         placeholder={
           field === "name" ? "E.g. 2130 Highlight"
-            : field === "price" ? "optional"
+            : field === "price" ? ""
             : field === "qty" ? (isBoxUnit(r) ? "boxes" : (UNITS[r.unit]?.short || "qty"))
             : field === "piecesPerBox" ? "e.g. 4" : ""
         }
@@ -502,7 +501,7 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
 
   const MobileLabel = ({ field }) => (
     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-      {HEADER_LABELS[field]}{REQUIRED_HEADERS.has(field) ? "*" : ""}
+      {HEADER_LABELS[field]}
     </span>
   );
 
@@ -533,7 +532,7 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
       return (
         <select data-testid="bulk-edit-value" value={CATEGORIES[bulkValue] ? bulkValue : "tiles"} onChange={(e) => setBulkValue(e.target.value)} className={cls}>
           {CATEGORY_CODES.map((code) => (
-            <option key={code} value={code}>{CATEGORIES[code].label}</option>
+            <option key={code} value={code}>{categoryOptionLabel(code)}</option>
           ))}
         </select>
       );
@@ -638,12 +637,7 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
             const isChecked = checked.has(r.id);
             const isOpen = expandedId === r.id;
             const unitShortLbl = UNITS[r.unit]?.short || r.unit;
-            const missing = [
-              !String(r.name || "").trim() && "name",
-              !(Number(r.qty) > 0) && "qty",
-              showSize && !String(r.size || "").trim() && "size",
-              showPpb && !(Number(r.piecesPerBox) > 0) && "pcs/box",
-            ].filter(Boolean);
+            const missing = [];
             const summary = [
               CATEGORIES[r.category]?.short || r.category,
               showSize && r.size ? formatSummarySize(r.size) : null,
@@ -804,7 +798,6 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
                 </th>
                 {FIELDS.map((field) => {
                   const label = HEADER_LABELS[field];
-                  const required = REQUIRED_HEADERS.has(field);
                   const stickyName = field === "name";
                   return (
                     <th
@@ -819,7 +812,7 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
                               : "min-w-[90px] p-3"
                       }
                     >
-                      <span>{label}{required ? "*" : ""}</span>
+                      <span>{label}</span>
                     </th>
                   );
                 })}

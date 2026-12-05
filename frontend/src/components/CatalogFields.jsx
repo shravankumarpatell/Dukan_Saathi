@@ -2,12 +2,14 @@ import React from "react";
 import {
   CATEGORIES,
   CATEGORY_CODES,
-  UNIT_CODES,
+  categoryOptionLabel,
   UNITS,
   allowedUnitsOf,
   categoryMeta,
   defaultAllowedUnits,
   ratePerSqft,
+  suggestedUnits,
+  unitSelectCodes,
   unitShort,
 } from "@/lib/uom";
 import { needsPackQty } from "@/lib/units";
@@ -26,20 +28,20 @@ export function CategorySelect({ value, onChange, testId = "category", className
         className={SELECT}
       >
         {CATEGORY_CODES.map((code) => (
-          <option key={code} value={code}>{CATEGORIES[code].label}</option>
+          <option key={code} value={code}>{categoryOptionLabel(code)}</option>
         ))}
       </select>
     </div>
   );
 }
 
-export function PriceUnitSelect({ product, onChange, testId = "price-unit", className = "" }) {
-  const unit = product?.unit || categoryMeta(product?.category).defaultUnit;
-  const options = allowedUnitsOf(product);
-  const extras = UNIT_CODES.filter((u) => !options.includes(u));
+export function PriceUnitSelect({ product, onChange, testId = "price-unit", className = "", label = "Unit" }) {
+  const options = unitSelectCodes(product?.category);
+  const fallback = categoryMeta(product?.category).defaultUnit;
+  const unit = options.includes(product?.unit) ? product.unit : fallback;
   return (
     <div className={className}>
-      <label className="mb-1 block text-xs font-semibold text-slate-600">Price unit</label>
+      <label className="mb-1 block text-xs font-semibold text-slate-600">{label}</label>
       <select
         data-testid={testId}
         value={unit}
@@ -49,13 +51,6 @@ export function PriceUnitSelect({ product, onChange, testId = "price-unit", clas
         {options.map((code) => (
           <option key={code} value={code}>{UNITS[code]?.label || code}</option>
         ))}
-        {extras.length > 0 && (
-          <optgroup label="Other">
-            {extras.map((code) => (
-              <option key={code} value={code}>{UNITS[code]?.label || code}</option>
-            ))}
-          </optgroup>
-        )}
       </select>
     </div>
   );
@@ -67,7 +62,7 @@ export function AllowedUnitChips({ product, onChange, testId = "allowed-units" }
   const priceUnit = product?.unit || suggested[0];
   const extra = selected.filter((u) => !suggested.includes(u));
   const shown = [...suggested, ...extra];
-  const addable = UNIT_CODES.filter((u) => !shown.includes(u));
+  const addable = suggestedUnits(product?.category).filter((u) => !shown.includes(u));
 
   const toggle = (code) => {
     if (code === priceUnit) return;

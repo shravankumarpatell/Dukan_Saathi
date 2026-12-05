@@ -124,7 +124,7 @@ export const CATEGORIES = {
   plumbing_fittings: {
     label: "Bathroom & plumbing fittings",
     short: "Fittings",
-    suggestedUnits: ["piece", "set"],
+    suggestedUnits: ["piece", "set", "pair"],
     defaultUnit: "piece",
     needsSize: false,
     needsPpb: false,
@@ -174,7 +174,7 @@ export const CATEGORIES = {
   tile_installation: {
     label: "Tile installation materials",
     short: "Install",
-    suggestedUnits: ["bag", "kg", "litre", "piece", "box"],
+    suggestedUnits: ["bag", "kg", "pack", "litre", "piece", "box"],
     defaultUnit: "bag",
     needsSize: false,
     needsPpb: false,
@@ -191,7 +191,7 @@ export const CATEGORIES = {
   flooring_alternatives: {
     label: "Flooring & wall alternatives",
     short: "Flooring",
-    suggestedUnits: ["sqft", "box", "piece"],
+    suggestedUnits: ["sqft", "sqm", "box", "piece"],
     defaultUnit: "box",
     needsSize: true,
     needsPpb: true,
@@ -215,7 +215,7 @@ export const CATEGORIES = {
   plumbing_construction: {
     label: "Plumbing / construction products",
     short: "Plumbing",
-    suggestedUnits: ["piece", "mtr", "ft", "kg", "box"],
+    suggestedUnits: ["piece", "mtr", "ft", "rft", "kg", "box", "bag", "litre", "pack", "roll"],
     defaultUnit: "mtr",
     needsSize: false,
     needsPpb: false,
@@ -223,7 +223,7 @@ export const CATEGORIES = {
   hardware: {
     label: "Hardware / miscellaneous",
     short: "Hardware",
-    suggestedUnits: ["piece", "box", "pack", "mtr", "kg"],
+    suggestedUnits: ["piece", "pair", "set", "box", "pack", "mtr", "kg", "roll"],
     defaultUnit: "piece",
     needsSize: false,
     needsPpb: false,
@@ -231,6 +231,11 @@ export const CATEGORIES = {
 };
 
 export const CATEGORY_CODES = Object.keys(CATEGORIES);
+
+/** Master category name, taken from the Add Stock grid (the short label). */
+export function categoryOptionLabel(code) {
+  return (CATEGORIES[code] || CATEGORIES.tiles).short;
+}
 
 export function normalizeCategory(raw, unit) {
   const t = String(raw || "")
@@ -271,6 +276,11 @@ export function categoryMeta(code) {
 
 export function suggestedUnits(category) {
   return [...categoryMeta(category).suggestedUnits];
+}
+
+/** Units the Unit dropdown may offer for this category. Nothing else. */
+export function unitSelectCodes(category) {
+  return suggestedUnits(category);
 }
 
 export function defaultAllowedUnits(category, unit) {

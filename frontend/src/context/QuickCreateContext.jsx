@@ -5,13 +5,12 @@ import { useHotkeyScope, useHotkeys } from "@/hooks/useHotkeys";
 import { useFormFlow } from "@/hooks/useFormFlow";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import NumberInput from "@/components/NumberInput";
-import { AllowedUnitChips, CategorySelect, DerivedSqftHint, PackQtyField, PriceUnitSelect } from "@/components/CatalogFields";
+import { CategorySelect, PriceUnitSelect } from "@/components/CatalogFields";
 import TileSizeSelect from "@/components/TileSizeSelect";
 import Kbd from "@/components/Kbd";
 import { KEYS } from "@/lib/keymap";
-import { catalogShowsPpb, catalogShowsSize, applyCatalogUnitChange, applyCatalogCategoryChange, normalizeProductUnitFields, rateSuffix, stockUnitWord, isSlabProduct } from "@/lib/units";
+import { catalogShowsPpb, catalogShowsSize, applyCatalogUnitChange, applyCatalogCategoryChange, normalizeProductUnitFields } from "@/lib/units";
 import { PackagePlus, UserPlus } from "lucide-react";
-import MeasureToAdd from "@/components/MeasureToAdd";
 
 /**
  * "Create on the fly" — Tally's Alt+C.
@@ -113,7 +112,7 @@ function QuickProductDialog({ initialName, onDone }) {
   const [f, setF] = useState({
     name: initialName, code: "", company: "", size: "",
     unit: "box", category: "tiles", allowedUnits: ["box", "piece", "sqft"],
-    piecesPerBox: "", packQty: "1", sellPrice: "", stockQty: "", lowStockThreshold: "",
+    piecesPerBox: "", packQty: "1", sellPrice: "", stockQty: "",
   });
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -123,8 +122,6 @@ function QuickProductDialog({ initialName, onDone }) {
   const submit = useCallback(async () => {
     if (busyRef.current) return;
     if (!f.name.trim()) return toast.error("Item ka naam daaliye");
-    if (catalogShowsPpb(f) && !(Number(f.piecesPerBox) > 0)) return toast.error("Tiles ke liye pieces / box daaliye");
-    if (catalogShowsSize(f) && !String(f.size || "").trim()) return toast.error("Tiles ke liye size choose karein");
     busyRef.current = true;
     setBusy(true);
     try {
@@ -171,32 +168,20 @@ function QuickProductDialog({ initialName, onDone }) {
             value={f.category}
             onChange={(cat) => setF(applyCatalogCategoryChange(f, cat))}
             testId="np-category"
-            className="col-span-2"
           />
-          <PriceUnitSelect product={f} onChange={(unit) => setF(applyCatalogUnitChange(f, unit))} testId="np-unit" />
-          <AllowedUnitChips product={f} onChange={(allowedUnits) => setF({ ...f, allowedUnits })} testId="np-allowed" />
-          {T("name", "Name", "col-span-2")}
+          <PriceUnitSelect product={f} onChange={(unit) => setF(applyCatalogUnitChange(f, unit))} testId="np-unit" label="Unit" />
+          {T("name", "Product Name", "col-span-2")}
           {T("code", "Code")}
           {T("company", "Company")}
           {showSize && (
-            <div>
+            <div className={showPpb ? "" : "col-span-2"}>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Size</label>
               <TileSizeSelect testId="np-size" value={f.size} onChange={(v) => setF({ ...f, size: v })} />
             </div>
           )}
-          {showPpb && N("piecesPerBox", "Pieces / box")}
-          <PackQtyField product={f} value={f.packQty} onChange={(v) => setF({ ...f, packQty: v })} testId="np-packQty" />
-          {N("sellPrice", `Price optional (₹${rateSuffix(f)})`)}
-          {N("stockQty", isSlabProduct(f) ? `Remaining (${stockUnitWord(f)})` : `Stock (${stockUnitWord(f)})`)}
-          {isSlabProduct(f) && (
-            <MeasureToAdd
-              product={f}
-              onAdd={(qty) => setF({ ...f, stockQty: String(Math.round(((Number(f.stockQty) || 0) + qty) * 10000) / 10000) })}
-              testPrefix="np-measure"
-            />
-          )}
-          {N("lowStockThreshold", "Low-stock alert")}
-          <DerivedSqftHint product={f} rate={f.sellPrice} />
+          {showPpb && N("piecesPerBox", "Pcs/box", showSize ? "" : "col-span-2")}
+          {N("stockQty", "Qty")}
+          {N("sellPrice", "Price")}
         </div>
         <SaveBar busy={busy} onSave={submit} label="Add & bill me lagayein" />
       </DialogContent>
