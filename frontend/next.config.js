@@ -1,4 +1,14 @@
+const fs = require("fs");
 const path = require("path");
+
+function readBuildId() {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, "public", "build-id.json"), "utf8");
+    return JSON.parse(raw).buildId || "dev";
+  } catch {
+    return "dev";
+  }
+}
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -6,6 +16,7 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   // Existing .env may still use CRA prefixes; expose them as NEXT_PUBLIC_*.
   env: {
+    NEXT_PUBLIC_BUILD_ID: readBuildId(),
     NEXT_PUBLIC_API_URL:
       process.env.NEXT_PUBLIC_API_URL ||
       process.env.REACT_APP_API_URL ||

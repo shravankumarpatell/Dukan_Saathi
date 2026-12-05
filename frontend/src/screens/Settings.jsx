@@ -8,8 +8,9 @@ import { SCOPES, KEYS } from "@/lib/keymap";
 import { validateGstin } from "@/lib/gstin";
 import { toast } from "sonner";
 import { errorMessage } from "@/services/apiError";
-import { Store, Pencil, LogOut, Receipt, Boxes, UserRound } from "lucide-react";
+import { Store, Pencil, LogOut, Receipt, Boxes, UserRound, RefreshCw } from "lucide-react";
 import { SectionCard } from "@/components/ds";
+import { AppUpdateButton, useAppUpdateReady } from "@/components/AppUpdateNotice";
 
 function shopToForm(shop) {
   return {
@@ -25,6 +26,7 @@ function shopToForm(shop) {
 
 export default function Settings({ isOnboarding = false }) {
   const { shop, saveShop, logout, user } = useApp();
+  const updateReady = useAppUpdateReady();
   const [form, setForm] = useState(() => shopToForm(shop));
   const [editing, setEditing] = useState(!!isOnboarding);
   const editBtnRef = useRef(null);
@@ -213,6 +215,17 @@ export default function Settings({ isOnboarding = false }) {
           </div>
         ) : null}
       </div>
+
+      {!isOnboarding && (
+        <SectionCard title="App" icon={RefreshCw} bodyClassName="space-y-2">
+          <p className="text-sm text-ink">
+            {updateReady
+              ? "A newer version is ready. This reloads the app on this phone. You stay signed in."
+              : "Reload the latest version on this phone. You stay signed in."}
+          </p>
+          <AppUpdateButton className="ds-press flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control bg-mint px-4 py-3 font-semibold text-white hover:bg-mint-dark" />
+        </SectionCard>
+      )}
 
       <SectionCard title="Account" icon={UserRound} bodyClassName="space-y-3">
         {(user?.phone || user?.email) && (

@@ -16,6 +16,7 @@ import { NAV_ITEMS, KEYS } from "@/lib/keymap";
 import { LayoutDashboard, Package, Plus, Keyboard, Search, Users, Menu } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import MoreSheet, { MORE_ROUTES } from "@/components/MoreSheet";
+import { AppUpdateBanner } from "@/components/AppUpdateNotice";
 
 /* ─── Phone bottom bar: Home · Stock · [New Bill] · Udhari · More ─── */
 const MOBILE_LEFT = [
@@ -286,6 +287,7 @@ export default function Layout({ children }) {
               : "mx-auto w-full max-w-3xl px-4 pb-nav pt-4 md:px-6 md:pb-10 lg:max-w-none lg:px-8 lg:pt-7"
           }
         >
+          {pathname !== "/settings" && <AppUpdateBanner />}
           {children}
         </main>
       </div>

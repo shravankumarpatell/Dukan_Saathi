@@ -68,7 +68,7 @@
   "scripts": {
     "dev": "next dev",
     "start": "next dev",
-    "build": "next build",
+    "build": "node scripts/write-build-id.js && next build",
     "preview": "next start",
     "test": "jest --config jest.config.js"
   },

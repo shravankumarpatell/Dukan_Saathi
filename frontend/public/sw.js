@@ -1,5 +1,5 @@
 // Minimal service worker for installability + basic offline fallback.
-const CACHE = "dukansaathi-v5";
+const CACHE = "dukansaathi-v6";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -19,12 +19,21 @@ function isApiRequest(url) {
   return /\/api\//.test(url) || /supabase\.co/.test(url);
 }
 
+function isVersionCheck(url) {
+  try {
+    const path = new URL(url).pathname;
+    return path === "/version" || path === "/build-id.json";
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener("fetch", (e) => {
   const url = e.request.url;
   // Never touch non-http(s) requests (blob:, data:, chrome-extension:) — intercepting
   // these breaks generated PDF blob URLs (they must open/render directly).
   if (e.request.method !== "GET" || !url.startsWith("http")) return;
-  if (isApiRequest(url)) return;
+  if (isApiRequest(url) || isVersionCheck(url)) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

@@ -12,6 +12,7 @@
 /build
 /.next/
 /out/
+/public/build-id.json
 
 # misc
 .DS_Store
