@@ -165,13 +165,6 @@ async function request(path, options = {}) {
 
 // ── Shop ──
 
-export function signupPhoneAccount({ phone, password, name }) {
-  return request("/auth/phone-signup", {
-    method: "POST",
-    body: JSON.stringify({ phone, password, name: name || "" }),
-  });
-}
-
 export async function getShop() {
   return request("/shops/me");
 }

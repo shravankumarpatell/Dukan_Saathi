@@ -179,38 +179,13 @@ def screens() -> list[tuple[str, str, str]]:
     """Return (filename, stitch_title, html)."""
     out: list[tuple[str, str, str]] = []
 
-    login_card = f"""
+    login_card = """
     <div class="panel" style="width:24rem;padding:24px;background:rgba(255,255,255,.7);backdrop-filter:blur(24px);">
-      <h2 style="margin:0 0 24px;font-size:24px;">Apni dukaan kholiye</h2>
+      <h2 style="margin:0 0 8px;font-size:24px;">Apni dukaan kholiye</h2>
+      <p class="muted" style="margin:0 0 24px;">Google se sign in karein.</p>
       <button class="btn btn-ink" style="width:100%;" data-testid="google-login-btn">Continue with Google</button>
-      <div style="display:flex;align-items:center;gap:12px;margin:16px 0;"><div style="flex:1;height:1px;background:#e2e8f0;"></div><span class="muted" style="letter-spacing:.12em;text-transform:uppercase;font-size:11px;">or</span><div style="flex:1;height:1px;background:#e2e8f0;"></div></div>
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        {inp("Email", "", "login-email-input", 'type="email"')}
-        {inp("Password", "", "login-password-input", 'type="password"')}
-        <button class="btn btn-mint" style="width:100%;" data-testid="login-submit-button">Sign in</button>
-      </div>
-      <div class="row" style="justify-content:space-between;margin-top:16px;font-size:14px;">
-        <span data-testid="login-forgot-password-link" style="font-weight:600;color:#64748b;">Forgot password?</span>
-        <span data-testid="login-register-link" style="font-weight:600;">Create account</span>
-      </div>
     </div>"""
     out.append(("01-login.html", "/login", auth("/login", login_card)))
-
-    signup_card = f"""
-    <div class="panel" style="width:24rem;padding:24px;background:rgba(255,255,255,.7);backdrop-filter:blur(24px);">
-      <h2 style="margin:0 0 24px;font-size:24px;">Naya account</h2>
-      <button class="btn btn-ink" style="width:100%;" data-testid="google-login-btn">Continue with Google</button>
-      <div style="display:flex;align-items:center;gap:12px;margin:16px 0;"><div style="flex:1;height:1px;background:#e2e8f0;"></div><span class="muted" style="letter-spacing:.12em;text-transform:uppercase;font-size:11px;">or</span><div style="flex:1;height:1px;background:#e2e8f0;"></div></div>
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        {inp("Name", "", "register-name-input")}
-        {inp("Email", "", "register-email-input", 'type="email"')}
-        {inp("Password", "", "register-password-input", 'type="password"')}
-        {inp("Confirm password", "", "register-password-confirm-input", 'type="password"')}
-        <button class="btn btn-mint" style="width:100%;" data-testid="register-submit-button">Create account</button>
-      </div>
-      <p style="margin-top:16px;font-size:14px;">Already have an account? <b data-testid="register-login-link">Sign in</b></p>
-    </div>"""
-    out.append(("02-signup.html", "/signup", auth("/signup", signup_card)))
 
     dash = f"""
     <div data-testid="dashboard-page">

@@ -112,7 +112,6 @@ def create_app() -> FastAPI:
     app.add_exception_handler(Exception, unhandled_error_handler)
 
     from app.analytics.router import router as analytics_router
-    from app.auth.router import router as auth_router
     from app.customers.router import router as customers_router
     from app.expenses.router import router as expenses_router
     from app.gemini.router import router as gemini_router
@@ -125,7 +124,6 @@ def create_app() -> FastAPI:
     from app.shops.router import router as shops_router
 
     api_prefix = "/api"
-    app.include_router(auth_router, prefix=api_prefix)
     app.include_router(shops_router, prefix=api_prefix)
     app.include_router(products_router, prefix=api_prefix)
     app.include_router(purchases_router, prefix=api_prefix)

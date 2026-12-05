@@ -8,7 +8,6 @@ import { QuickCreateProvider } from "@/context/QuickCreateContext";
 import Layout from "@/components/Layout";
 import KeepAliveRoutes from "@/components/KeepAliveRoutes";
 import Login from "@/screens/Login";
-import Signup from "@/screens/Signup";
 import Settings from "@/screens/Settings";
 import { AppHistoryProvider, usePathname } from "@/context/AppHistoryContext";
 import { ThemeProvider, useTheme } from "@/context/ThemeContext";
@@ -73,10 +72,7 @@ function Shell() {
     );
   }
 
-  if (!user) {
-    if (pathname === "/signup") return <Signup />;
-    return <Login />;
-  }
+  if (!user) return <Login />;
 
   // Enforce onboarding for new signups (require at least a phone number)
   if (!shop.phone) {
