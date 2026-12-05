@@ -24,7 +24,7 @@ import {
   UNIT_BOX, applyCatalogCategoryChange, applyCatalogUnitChange,
   catalogShowsPpb, catalogShowsSize, catalogUnitForCategory, isBoxUnit, isTileOnlyCatalogField,
 } from "@/lib/units";
-import { CATEGORIES, CATEGORY_CODES, UNITS, suggestedUnits } from "@/lib/uom";
+import { CATEGORIES, CATEGORY_CODES, UNITS, allowsDecimalQty, suggestedUnits } from "@/lib/uom";
 
 // Type first so the cashier picks tiles/sanitary before filling the row.
 const FIELDS = ["category", "unit", "name", "code", "company", "size", "piecesPerBox", "qty", "price"];
@@ -168,7 +168,8 @@ export default function BulkGrid({ rows, setRows, autofocus = true }) {
         return applyCatalogUnitChange({ ...r, allowedUnits: suggested }, unit);
       }
       if (field === "category") return applyCatalogCategoryChange(r, value);
-      const next = NUMERIC_FIELDS.has(field) ? sanitizeNumber(value) : value;
+      let next = NUMERIC_FIELDS.has(field) ? sanitizeNumber(value) : value;
+      if (field === "qty" && next && !allowsDecimalQty(r.unit)) next = String(next).split(".")[0];
       return { ...r, [field]: next };
     }));
   };

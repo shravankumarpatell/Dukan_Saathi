@@ -304,6 +304,22 @@ export async function createExpense(data) {
   });
 }
 
+export async function createPurchase(data) {
+  return request("/purchases", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+/** Reads a supplier invoice into a draft. Does not save it. */
+export async function extractPurchaseInvoice(base64, mimeType) {
+  return request("/ai/extract-purchase", {
+    method: "POST",
+    body: JSON.stringify({ base64, mimeType }),
+    timeoutMs: AI_TIMEOUT_MS,
+  });
+}
+
 // ── AI / Gemini (proxied through backend) ──
 
 export async function parseCommand(transcript) {

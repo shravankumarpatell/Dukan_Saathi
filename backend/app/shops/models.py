@@ -13,6 +13,7 @@ class ShopResponse(BaseModel):
     address: str = ""
     gstEnabled: bool = True
     gstin: str = ""
+    allowNegativeStock: bool = False
 
 
 class ShopUpdate(BaseModel):
@@ -22,3 +23,4 @@ class ShopUpdate(BaseModel):
     address: Optional[str] = None
     gstEnabled: Optional[bool] = None
     gstin: Optional[str] = None
+    allowNegativeStock: Optional[bool] = None

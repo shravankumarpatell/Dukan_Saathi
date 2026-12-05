@@ -88,7 +88,8 @@ def compute_bill_totals(draft: dict) -> dict:
     charges = normalize_charges(draft.get("charges"))
     charges_total = round2(sum(c["amount"] for c in charges))
     before_round = round2(taxable + gst_amount + charges_total)
-    round_off = resolve_round_off(before_round, draft.get("roundOff", None))
+    # Supplier invoices keep printed paise. Sales still round to a whole rupee.
+    round_off = 0.0 if draft.get("exactTotal") else resolve_round_off(before_round, draft.get("roundOff", None))
     grand_total = round2(before_round + round_off)
 
     # Payments
@@ -332,8 +333,11 @@ def format_stock_pieces_label(product: dict, pieces: int) -> str:
     return f"{boxes}b"
 
 
-def _stock_result(product: dict, stock_qty: float) -> dict:
-    result = {"stockQty": round(max(0.0, float(stock_qty or 0)), 4)}
+def _stock_result(product: dict, stock_qty: float, allow_negative: bool = False) -> dict:
+    value = round(float(stock_qty or 0), 4)
+    if not allow_negative:
+        value = max(0.0, value)
+    result = {"stockQty": value}
     if product.get("godownQty") or product.get("showroomQty"):
         result["godownQty"] = 0
         result["showroomQty"] = 0
@@ -371,9 +375,13 @@ def compute_stock_addition(product: dict, add_pieces: int) -> dict:
     return _stock_result(product, total_pieces / ppb)
 
 
-def compute_stock_after_qty(product: dict, delta_product_unit: float) -> dict:
+def compute_stock_after_qty(product: dict, delta_product_unit: float, allow_negative: bool = False) -> dict:
     """Apply a signed qty in product.unit to stockQty (sale negative, return positive)."""
-    return _stock_result(product, stock_on_hand(product) + float(delta_product_unit or 0))
+    return _stock_result(
+        product,
+        stock_on_hand(product) + float(delta_product_unit or 0),
+        allow_negative=allow_negative,
+    )
 
 
 def today_iso() -> str:

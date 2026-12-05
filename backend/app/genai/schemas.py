@@ -29,6 +29,23 @@ class StockExtractResult(BaseModel):
     rows: List[StockExtractRow] = Field(default_factory=list, description="Extracted product lines")
 
 
+class PurchaseExtractLine(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    name: str = Field(default="", description="Item name printed on the supplier invoice")
+    qty: float = Field(default=0, description="Quantity printed on that line")
+    rate: float = Field(default=0, description="Rate per unit, before GST when GST is shown separately")
+
+
+class PurchaseExtractResult(BaseModel):
+    """Draft only. The shopkeeper checks the numbers before any money is saved."""
+
+    model_config = ConfigDict(extra="ignore")
+    supplierName: str = Field(default="", description="Seller / supplier name on the invoice")
+    supplierBillNo: str = Field(default="", description="Supplier's own invoice number")
+    gstRate: float = Field(default=0, description="GST percent if printed separately, else 0")
+    lines: List[PurchaseExtractLine] = Field(default_factory=list)
+
+
 class NluEntities(BaseModel):
     model_config = ConfigDict(extra="ignore")
     product: Optional[str] = Field(default=None)

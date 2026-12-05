@@ -41,6 +41,7 @@ export default function BillCartDialog({
   onSave,
   onPreview,
   onRequestClear,
+  limitStock = true,
   saving,
 }) {
   const visible = useVisibleOpen(open);
@@ -87,8 +88,6 @@ export default function BillCartDialog({
     let nextQty = String(res.boxesNeeded);
     let nextPcs = String(res.loosePieces);
     const wanted = (Number(res.boxesNeeded) || 0) * ppb + (Number(res.loosePieces) || 0);
-    const limitStock = true;
-
     if (limitStock) {
       const p = products.find((x) => x.id === it.productId) || it;
       const reserved = items.reduce((s, x, idx) => (
@@ -100,10 +99,10 @@ export default function BillCartDialog({
       const availLabel = formatAvailLabel(p, availPieces, it.unit);
       const product = { ...p, piecesPerBox: it.piecesPerBox };
       const afterBoxes = clampSaleQtyFields({
-        product, qty: "0", pieces: "0", field: "qty", raw: nextQty, availPieces, lineUnit: "box",
+        product, qty: "0", pieces: "0", field: "qty", raw: nextQty, availPieces, lineUnit: "box", limitStock,
       });
       const afterPcs = clampSaleQtyFields({
-        product, qty: afterBoxes.qty, pieces: "0", field: "pieces", raw: nextPcs, availPieces, lineUnit: "box",
+        product, qty: afterBoxes.qty, pieces: "0", field: "pieces", raw: nextPcs, availPieces, lineUnit: "box", limitStock,
       });
       nextQty = afterPcs.qty;
       nextPcs = afterPcs.pieces;
@@ -121,7 +120,7 @@ export default function BillCartDialog({
       itemsRef.current?.querySelector(`[data-row="${i}"][data-cell="rate"]`)?.focus();
       ignoreDismissRef.current = false;
     }, 280);
-  }, [sqftFor, items, type, products, updItem]);
+  }, [sqftFor, items, type, products, updItem, limitStock]);
 
   const onItemsKeyDown = (e) => {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -230,6 +229,14 @@ export default function BillCartDialog({
             )}
             {items.map((it, i) => {
               const tile = isBoxUnit(it);
+              const p = products.find((x) => x.id === it.productId) || it;
+              const sold = items.reduce((s, x) => (
+                x.productId === it.productId ? s + lineSoldQty(x, p) : s
+              ), 0);
+              const avail = stockAvailQty(p);
+              const over = sold > avail + 1e-6;
+              const ppbStock = Number(p.piecesPerBox) || 1;
+              const availPieces = usesPieceStock(p) ? avail * ppbStock : avail;
               return (
                 <div
                   key={`${it.productId}-${i}`}
@@ -248,6 +255,12 @@ export default function BillCartDialog({
                     <p className="truncate text-[11px] text-slate-400" title={productMetaLine(it)}>
                       {productMetaLine(it)}
                     </p>
+                    {over && (
+                      <p className="mt-0.5 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900" data-testid={`item-over-stock-${i}`}>
+                        Stock se zyada · bacha {formatAvailLabel(p, availPieces, it.unit)}
+                        {limitStock ? "" : ". Minus ho jayega"}
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-end gap-1.5">
                     <div className={FLD}>

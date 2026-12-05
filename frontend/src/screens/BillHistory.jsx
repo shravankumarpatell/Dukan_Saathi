@@ -25,6 +25,7 @@ export default function BillHistory() {
   const searchRef = useRef(null);
 
   const list = useMemo(() => invoices.filter((i) => {
+    if (i.type === "purchase") return false;
     if (filter !== "all" && i.paymentStatus !== filter) return false;
     if (date) {
       const d = new Date(i.date);

@@ -69,6 +69,7 @@ def _to_response(shop: Shop) -> ShopResponse:
         address=shop.address,
         gstEnabled=shop.gst_enabled,
         gstin=shop.gstin,
+        allowNegativeStock=bool(shop.allow_negative_stock),
     )
 
 
@@ -124,6 +125,7 @@ async def update_my_shop(
         "ownerName": "owner_name",
         "phone": "phone",
         "address": "address",
+        "allowNegativeStock": "allow_negative_stock",
     }
     for api_name, col in field_map.items():
         if api_name in patch:

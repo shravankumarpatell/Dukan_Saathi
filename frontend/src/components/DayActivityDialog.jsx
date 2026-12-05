@@ -11,6 +11,7 @@ import {
   ArrowLeftRight,
   FileText,
   ReceiptIndianRupee,
+  ShoppingBag,
   Undo2,
   Wallet,
   IndianRupee,
@@ -20,6 +21,7 @@ function EventIcon({ kind, mode }) {
   if (kind === "conversion") return <ArrowLeftRight className="h-4 w-4 text-violet-600" />;
   if (kind === "return") return <Undo2 className="h-4 w-4 text-amber-700" />;
   if (kind === "expense") return <IndianRupee className="h-4 w-4 text-amber-700" />;
+  if (kind === "purchase") return <ShoppingBag className="h-4 w-4 text-amber-700" />;
   if (kind === "payment") {
     if (mode === "online") return <Wallet className="h-4 w-4 text-sky-600" />;
     return <Wallet className="h-4 w-4 text-emerald-600" />;

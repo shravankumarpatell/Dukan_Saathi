@@ -73,7 +73,17 @@ async def dashboard_stats(
         if e.date and e.date.astimezone(IST).strftime("%Y-%m-%d") == today_str
     ]
     expenses_total = round2(sum(money(e.amount) for e in today_expenses))
-    net_cash = round2(cash_collected - expenses_total)
+    purchase_out = 0.0
+    for inv in invoices:
+        if inv.type != "purchase":
+            continue
+        for pay in inv.payments or []:
+            when = pay.date or inv.date
+            if not when or when.astimezone(IST).strftime("%Y-%m-%d") != today_str:
+                continue
+            if pay.mode in ("cash", "online"):
+                purchase_out += money(pay.amount)
+    net_cash = round2(cash_collected - expenses_total - purchase_out)
 
     return {
         "revenue": revenue,

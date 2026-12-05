@@ -12,10 +12,8 @@ import ShortcutHelp from "@/components/ShortcutHelp";
 import Kbd from "@/components/Kbd";
 import { useGlobalHotkeys } from "@/hooks/useHotkeys";
 import { useHotkeyContext } from "@/context/HotkeyContext";
-import { NAV_ITEMS, NAV_BOTTOM, KEYS } from "@/lib/keymap";
-import { LayoutDashboard, Package, Undo2, Plus, LogOut, Keyboard, Search, Ruler } from "lucide-react";
-import { signOut as signOutUser } from "@/services/auth";
-import { LOGOUT } from "@/constants/testIds/auth";
+import { NAV_ITEMS, KEYS } from "@/lib/keymap";
+import { LayoutDashboard, Package, Undo2, Plus, Keyboard, Search, Ruler } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 
 /* ─── Mobile nav (a deliberately shorter list than the sidebar) ─── */
@@ -65,6 +63,7 @@ export default function Layout({ children }) {
     { keys: KEYS.gotoHistory, label: "Bill history", handler: () => navigate("/history") },
     { keys: KEYS.gotoReturns, label: "Returns", handler: () => navigate("/returns") },
     { keys: KEYS.gotoBulk, label: "Add stock", handler: () => navigate("/bulk") },
+    { keys: KEYS.gotoPurchase, label: "Purchase bill", handler: () => navigate("/purchase") },
     { keys: KEYS.gotoCustomers, label: "Udhari & Customers", handler: () => navigate("/customers") },
     { keys: KEYS.gotoChat, label: "AI Saathi", handler: () => navigate("/chat") },
     { keys: KEYS.gotoAnalytics, label: "Analytics", handler: () => navigate("/analytics") },
@@ -97,18 +96,6 @@ export default function Layout({ children }) {
           </AppLink>
         </div>
 
-        {/* Gateway launcher */}
-        <div className="px-3 pt-3">
-          <button
-            data-testid="open-palette-btn"
-            onClick={() => setPaletteOpen(true)}
-            className="flex w-full items-center gap-2 rounded-control border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/50 transition-colors hover:border-white/20 hover:text-white"
-          >
-            <span className="flex-1 text-left">Jaayein kahin bhi…</span>
-            <Kbd keys={KEYS.palette} tone="dark" />
-          </button>
-        </div>
-
         {/* Main nav links — each shows its own key, Tally style */}
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
           {NAV_ITEMS.map((n) => (
@@ -124,45 +111,26 @@ export default function Layout({ children }) {
           ))}
         </nav>
 
-        {/* Bottom section — settings, help, user */}
-        <div className="border-t border-white/10 px-3 py-3 space-y-1">
-          {NAV_BOTTOM.map((n) => (
-            <AppNavLink key={n.to} href={n.to} end={n.end} className={sidebarNavCls}>
-              {({ isActive }) => (
-                <>
-                  <n.icon className="h-4 w-4 shrink-0 opacity-80" />
-                  <span className="flex-1">{n.label}</span>
-                  <Kbd keys={n.keys} tone="dark" />
-                </>
-              )}
-            </AppNavLink>
-          ))}
-          <button
-            data-testid="open-help-btn"
-            onClick={openHelp}
-            className="flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white"
+        {/* Profile opens Settings. Sign out lives on that page. */}
+        <div className="border-t border-white/10 px-3 py-3">
+          <AppLink
+            href="/settings"
+            data-testid="settings-link"
+            className={`flex items-center gap-3 rounded-control px-3 py-2.5 transition-colors ${
+              pathname === "/settings"
+                ? "bg-white/10 text-white"
+                : "text-white/80 hover:bg-white/[0.06] hover:text-white"
+            }`}
           >
-            <Keyboard className="h-4 w-4 shrink-0" />
-            <span className="flex-1 text-left">Shortcuts</span>
-            <Kbd keys={KEYS.help} tone="dark" />
-          </button>
-          <div className="flex items-center gap-3 rounded-control px-3 py-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-xs font-semibold text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-semibold text-white">
               {(user?.name || "S").charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-white">{user?.name || user?.email || "User"}</p>
+              <p className="truncate text-sm font-medium">{user?.name || user?.email || "User"}</p>
               <p className="truncate text-[11px] text-white/40">{user?.phone || user?.email || ""}</p>
             </div>
-            <button
-              data-testid={LOGOUT.button}
-              onClick={signOutUser}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-white/40 hover:bg-white/10 hover:text-white transition-colors"
-              aria-label="Sign out"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
+            <Kbd keys={KEYS.gotoSettings} tone="dark" />
+          </AppLink>
         </div>
       </aside>
 
@@ -192,18 +160,6 @@ export default function Layout({ children }) {
               <Search className="h-4 w-4" />
             </button>
             <ThemeToggle />
-            <button
-              type="button"
-              data-testid="logout-mobile-btn"
-              onClick={signOutUser}
-              aria-label="Sign out"
-              className="flex h-8 w-8 items-center justify-center rounded-control text-ink-muted hover:bg-canvas/60 hover:text-ink"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-            <AppLink href="/settings" data-testid="settings-link" aria-label="Settings" className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-xs font-semibold text-white transition-transform active:scale-95">
-              {(user?.name || "S").charAt(0).toUpperCase()}
-            </AppLink>
           </div>
         </header>
 
@@ -231,9 +187,6 @@ export default function Layout({ children }) {
             >
               <Keyboard className="h-4 w-4" /> <Kbd keys={KEYS.help} />
             </button>
-            <AppLink href="/settings" className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-xs font-semibold text-white transition-transform hover:scale-105">
-              {(user?.name || "S").charAt(0).toUpperCase()}
-            </AppLink>
           </div>
         </header>
 
@@ -293,6 +246,7 @@ function getPageTitle(pathname) {
     "/returns": "Returns",
     "/chat": "AI Saathi",
     "/bulk": "Add Stock",
+    "/purchase": "Purchase",
     "/analytics": "Reports & Analytics",
     "/history": "Bill History",
     "/settings": "Settings",

@@ -73,7 +73,7 @@ def product_dict(product: Product) -> dict:
 
 def item_dict(item: InvoiceItem) -> dict:
     return {
-        "productId": str(item.product_id),
+        "productId": str(item.product_id) if item.product_id else None,
         "name": item.name,
         "qty": money(item.qty),
         "pieces": money(item.pieces),

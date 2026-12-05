@@ -12,6 +12,7 @@ import Customers from "@/screens/Customers";
 import Returns from "@/screens/Returns";
 import Chat from "@/screens/Chat";
 import BulkUpload from "@/screens/BulkUpload";
+import Purchase from "@/screens/Purchase";
 import SlabEstimate from "@/screens/SlabEstimate";
 import BillHistory from "@/screens/BillHistory";
 import Settings from "@/screens/Settings";
@@ -41,6 +42,7 @@ const PAGES = [
   { path: "/returns", Page: Returns, label: "Returns" },
   { path: "/chat", Page: Chat, label: "AI Saathi" },
   { path: "/bulk", Page: BulkUpload, label: "Add Stock" },
+  { path: "/purchase", Page: Purchase, label: "Purchase" },
   { path: "/analytics", Page: Analytics, label: "Analytics" },
   { path: "/history", Page: BillHistory, label: "Bill History" },
   { path: "/settings", Page: Settings, label: "Settings" },

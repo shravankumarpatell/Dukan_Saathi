@@ -24,10 +24,13 @@ import {
   sqftPerPiece,
   suggestedUnits,
   toProductUnit,
+  allowsDecimalQty,
   unitKind,
   unitShort,
   usesPieceStock,
 } from "./uom";
+
+export { allowsDecimalQty };
 
 export const UNIT_BOX = "box";
 export const UNIT_PIECE = "piece";
@@ -225,24 +228,41 @@ function sanitizeDecimalQty(raw) {
  * Clamp a sale qty/pieces edit so boxes×ppb + pieces never exceeds availPieces.
  * `field` is "qty" | "pieces". Returns the next { qty, pieces } string values.
  */
-export function clampSaleQtyFields({ product, qty, pieces, field, raw, availPieces, lineUnit }) {
+export function clampSaleQtyFields({ product, qty, pieces, field, raw, availPieces, lineUnit, limitStock = true }) {
   const code = lineUnit
     ? normalizeUnitCode(lineUnit, "box")
     : (product?.unit == null || product?.unit === "" ? "box" : normalizeUnitCode(product.unit, "box"));
 
-  if (code !== "box") {
+  if (allowsDecimalQty(code)) {
     const cleaned = sanitizeDecimalQty(raw);
     if (field === "pieces") return { qty: qty ?? "", pieces: "" };
-    if (cleaned === "" || cleaned === ".") return { qty: cleaned, pieces: "" };
+    if (cleaned === "" || cleaned === "." || cleaned.endsWith(".")) return { qty: cleaned, pieces: "" };
     const n = Number(cleaned);
     if (!Number.isFinite(n)) return { qty, pieces: "" };
+    if (!limitStock) return { qty: cleaned, pieces: "" };
     const availPU = availPieces != null && usesPieceStock(product)
       ? availPieces / piecesPerBoxOf(product)
       : (availPieces ?? stockAvailQty(product));
     const max = fromProductUnit(product, code, Math.max(0, availPU));
     const clamped = Math.min(Math.max(0, n), max > 0 ? max : 0);
     const rounded = Math.round(clamped * 10000) / 10000;
+    if (cleaned.includes(".") && Math.abs(n - rounded) < 1e-9) return { qty: cleaned, pieces: "" };
     return { qty: String(rounded), pieces: "" };
+  }
+
+  if (code !== "box") {
+    const cleaned = sanitizeIntegerQty(raw);
+    if (field === "pieces") return { qty: qty ?? "", pieces: "" };
+    if (cleaned === "") return { qty: "", pieces: "" };
+    const n = Number(cleaned);
+    if (!Number.isFinite(n)) return { qty, pieces: "" };
+    if (!limitStock) return { qty: String(Math.max(0, Math.floor(n))), pieces: "" };
+    const availPU = availPieces != null && usesPieceStock(product)
+      ? availPieces / piecesPerBoxOf(product)
+      : (availPieces ?? stockAvailQty(product));
+    const max = Math.floor(fromProductUnit(product, code, Math.max(0, availPU)) + 1e-9);
+    const clamped = Math.min(Math.max(0, Math.floor(n)), Math.max(0, max));
+    return { qty: String(clamped), pieces: "" };
   }
 
   const cleaned = sanitizeIntegerQty(raw);
@@ -254,7 +274,8 @@ export function clampSaleQtyFields({ product, qty, pieces, field, raw, availPiec
     if (cleaned === "" || cleaned === ".") return { qty: cleaned, pieces: "" };
     const n = Number(cleaned);
     if (!Number.isFinite(n)) return { qty, pieces: "" };
-    return { qty: String(Math.min(Math.max(0, Math.floor(n)), avail)), pieces: "" };
+    const floor = Math.max(0, Math.floor(n));
+    return { qty: String(limitStock ? Math.min(floor, avail) : floor), pieces: "" };
   }
 
   const curPcs = field === "pieces" ? cleaned : (pieces ?? "");
@@ -262,7 +283,7 @@ export function clampSaleQtyFields({ product, qty, pieces, field, raw, availPiec
   if (field === "qty") {
     if (cleaned === "" || cleaned === ".") return { qty: cleaned, pieces: pieces ?? "" };
     const pcsNum = Math.max(0, Math.floor(Number(pieces) || 0));
-    const maxBoxes = Math.floor(Math.max(0, avail - pcsNum) / ppb);
+    const maxBoxes = limitStock ? Math.floor(Math.max(0, avail - pcsNum) / ppb) : Infinity;
     const n = Number(cleaned);
     if (!Number.isFinite(n)) return { qty, pieces: pieces ?? "" };
     const boxes = Math.min(Math.max(0, Math.floor(n)), maxBoxes);
@@ -271,7 +292,7 @@ export function clampSaleQtyFields({ product, qty, pieces, field, raw, availPiec
 
   if (cleaned === "" || cleaned === ".") return { qty: qty ?? "", pieces: cleaned };
   const boxesNum = Math.max(0, Math.floor(Number(qty) || 0));
-  const maxPcs = Math.max(0, avail - boxesNum * ppb);
+  const maxPcs = limitStock ? Math.max(0, avail - boxesNum * ppb) : Infinity;
   const n = Number(cleaned);
   if (!Number.isFinite(n)) return { qty: qty ?? "", pieces };
   const pcs = Math.min(Math.max(0, Math.floor(n)), maxPcs);

@@ -90,6 +90,12 @@ export function unitKind(code) {
   return (UNITS[normalizeUnitCode(code, "piece")] || UNITS.piece).kind;
 }
 
+/** Area, length, weight, and volume can be sold in fractions (140.5 sq.ft). Pieces and packs stay whole. */
+export function allowsDecimalQty(unit) {
+  const kind = unitKind(unit || "box");
+  return kind === "area" || kind === "length" || kind === "mass" || kind === "volume";
+}
+
 export function unitLabel(code) {
   return (UNITS[normalizeUnitCode(code, "piece")] || { label: code }).label;
 }

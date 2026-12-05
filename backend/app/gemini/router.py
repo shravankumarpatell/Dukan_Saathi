@@ -153,3 +153,40 @@ async def extract_stock_sheet(
             exc_info=exc,
         )
         raise HTTPException(status_code=status_code if status_code >= 500 else 503, detail=message)
+
+
+@router.post("/extract-purchase")
+async def extract_purchase_invoice(
+    body: ExtractRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+):
+    """Read a supplier invoice into a draft. Nothing is saved until the shopkeeper confirms."""
+    _ensure_gemini()
+    try:
+        result = await ExtractionService.extract_purchase(body.resolved_base64(), body.resolved_mime())
+        return result.model_dump()
+    except AppError:
+        raise
+    except json.JSONDecodeError as exc:
+        logger.error("Gemini returned invalid JSON for purchase invoice", exc_info=exc)
+        raise HTTPException(
+            status_code=503,
+            detail="AI ne invoice sahi se padh nahi paayi. Saaf photo ke saath dobara try karein.",
+        )
+    except ApplicationError as exc:
+        logger.error("Gemini vision error: %s %s", exc.message, exc.details, exc_info=exc)
+        raise HTTPException(
+            status_code=503,
+            detail=(exc.message or "AI abhi available nahi hai. Thodi der baad try karein.")[:300],
+        )
+    except Exception as exc:
+        status_code, message, type_name = classify_exception(exc)
+        logger.error(
+            "Purchase extract error -> %s %s (%s: %s)",
+            status_code,
+            type_name,
+            type(exc).__name__,
+            str(exc)[:300],
+            exc_info=exc,
+        )
+        raise HTTPException(status_code=status_code if status_code >= 500 else 503, detail=message)

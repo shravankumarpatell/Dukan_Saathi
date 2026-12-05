@@ -120,6 +120,7 @@ def create_app() -> FastAPI:
     from app.invoices.router import router as invoices_router
     from app.invoices.share import router as share_router
     from app.products.router import router as products_router
+    from app.purchases.router import router as purchases_router
     from app.returns.router import router as returns_router
     from app.shops.router import router as shops_router
 
@@ -127,6 +128,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix=api_prefix)
     app.include_router(shops_router, prefix=api_prefix)
     app.include_router(products_router, prefix=api_prefix)
+    app.include_router(purchases_router, prefix=api_prefix)
     app.include_router(invoices_router, prefix=api_prefix)
     app.include_router(share_router, prefix=api_prefix)
     app.include_router(customers_router, prefix=api_prefix)
@@ -146,7 +148,7 @@ def create_app() -> FastAPI:
                 body["status"] = "degraded"
         return body
 
-    logger.info("DukanSaathi API initialized with %d routers", 10)
+    logger.info("DukanSaathi API initialized with %d routers", 11)
     return app
 
 

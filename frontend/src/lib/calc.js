@@ -152,7 +152,7 @@ export function computeBillTotals(draft) {
   const charges = normalizeCharges(draft.charges);
   const chargesTotal = round2(charges.reduce((s, c) => s + c.amount, 0));
   const beforeRound = round2(taxable + gstAmount + chargesTotal);
-  const roundOff = resolveRoundOff(beforeRound, draft.roundOff);
+  const roundOff = draft.exactTotal ? 0 : resolveRoundOff(beforeRound, draft.roundOff);
   const grandTotal = round2(beforeRound + roundOff);
   const payments = draft.payments || [];
   const amountPaid = round2(payments.reduce((s, p) => s + (Number(p.amount) || 0), 0));

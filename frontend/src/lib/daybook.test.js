@@ -154,6 +154,76 @@ test("buildDayActivity lists vusool with cash-in sign", () => {
   expect(events.find((e) => e.kind === "sale")?.title).toBe("azad");
 });
 
+test("purchase cash leaves the drawer and is not sales cash", () => {
+  const t = at("2026-08-29", 11, 0);
+  const day = new Date(2026, 7, 29, 12, 0, 0);
+  const db = buildDailyDaybook({
+    day,
+    invoices: [
+      {
+        type: "sale",
+        invoiceNo: "INV1",
+        customerName: "Geeta",
+        date: t,
+        grandTotal: 1000,
+        amountPending: 0,
+        payments: [{ mode: "cash", amount: 1000, date: t }],
+      },
+      {
+        id: "pur-1",
+        type: "purchase",
+        invoiceNo: "PUR20260001",
+        customerName: "Kajaria",
+        date: t,
+        siteNote: "K-44",
+        grandTotal: 400,
+        amountPending: 100,
+        payments: [
+          { mode: "cash", amount: 200, date: t },
+          { mode: "online", amount: 100, date: t },
+        ],
+      },
+    ],
+    expenses: [{ date: t, amount: 50, mode: "cash", note: "chai" }],
+  });
+  expect(db.stats.cashCollected).toBe(1000);
+  expect(db.stats.purchaseCash).toBe(200);
+  expect(db.stats.purchaseOnline).toBe(100);
+  expect(db.stats.netCash).toBe(750);
+  expect(db.stats.netOnline).toBe(-100);
+  expect(db.purchases).toHaveLength(1);
+  expect(db.purchases[0].supplierBillNo).toBe("K-44");
+  const ev = buildDayActivity(db).find((e) => e.kind === "purchase");
+  expect(ev.sign).toBe("−");
+  expect(ev.amount).toBe(300);
+  expect(ev.amountKind).toBe("cash-out");
+  expect(ev.title).toBe("Kajaria");
+});
+
+test("unpaid purchase is not cash out", () => {
+  const t = at("2026-08-29", 11, 0);
+  const day = new Date(2026, 7, 29, 12, 0, 0);
+  const db = buildDailyDaybook({
+    day,
+    invoices: [{
+      id: "pur-2",
+      type: "purchase",
+      invoiceNo: "PUR20260002",
+      customerName: "Somany",
+      date: t,
+      grandTotal: 500,
+      amountPending: 500,
+      payments: [],
+    }],
+  });
+  expect(db.stats.netCash).toBe(0);
+  expect(db.stats.cashCollected).toBe(0);
+  const ev = buildDayActivity(db).find((e) => e.kind === "purchase");
+  expect(ev.amountKind).toBe("neutral");
+  expect(ev.sign).toBe("");
+  expect(ev.amount).toBe(500);
+});
+
 test("activity titles use customer name and expense note", () => {
   const t = at("2026-08-29", 10, 0);
   const day = new Date(2026, 7, 29, 12, 0, 0);

@@ -4,7 +4,7 @@ from typing import List, Tuple
 from app.common.errors import ValidationError
 from app.genai.logger import logger
 from app.genai.llm import LLMClient
-from app.genai.schemas import StockExtractResult, NluResult, ChatMessage
+from app.genai.schemas import PurchaseExtractResult, StockExtractResult, NluResult, ChatMessage
 from app.genai.prompts import PromptBuilder
 from app.genai.config import settings
 from app.genai.retrieval import RetrievalService
@@ -67,6 +67,57 @@ class ExtractionService:
             pdf_text,
         )
         logger.info("Stock-sheet extraction complete: %d products", len(result.rows))
+        return result
+
+    @staticmethod
+    async def extract_purchase(image_base64: str, mime_type: str = "") -> PurchaseExtractResult:
+        """Read a supplier invoice into a draft. Does not save money."""
+        logger.info("Starting purchase-invoice extraction")
+        mime = normalize_mime(mime_type)
+        raw = decode_payload(image_base64)
+        if not raw:
+            raise ValidationError("File padh nahi paya — image/PDF dobara select karein.")
+        if len(raw) > MAX_UPLOAD_BYTES:
+            raise ValidationError(
+                f"File bahut badi hai ({len(raw) / 1_000_000:.1f} MB). "
+                f"{MAX_UPLOAD_BYTES // 1_000_000} MB se chhoti file bhejein."
+            )
+        if mime not in SUPPORTED_MIMES:
+            raise ValidationError("Sirf JPG, PNG, WEBP ya PDF support hai.")
+        try:
+            pdf_text = extract_pdf_text(raw) if mime == "application/pdf" else ""
+        except Exception as exc:
+            logger.warning("PDF text layer failed (%s); continuing with vision only", type(exc).__name__)
+            pdf_text = ""
+        prompt = (
+            "You read one supplier invoice for an Indian shop.\n"
+            "Return only what is printed. Do not invent rows.\n"
+            "supplierName is the seller. supplierBillNo is their invoice number.\n"
+            "Each line is name, qty, and rate per unit.\n"
+            "If GST is a separate percent on the invoice, set gstRate to that percent "
+            "and keep rates before GST. If GST is not shown separately, gstRate is 0 "
+            "and the line rates are the printed amounts.\n"
+            "Skip totals, tax rows, and round-off rows."
+        )
+        result = await LLMClient.generate_structured(
+            prompt=prompt,
+            schema_class=PurchaseExtractResult,
+            input_text=sheet_user_text(pdf_text) if pdf_text else "Read the attached invoice.",
+            image_base64=image_base64,
+            image_mime=mime,
+        )
+        kept = []
+        for line in result.lines:
+            name = (line.name or "").strip()
+            if not name or line.qty <= 0:
+                continue
+            line.name = name[:120]
+            line.rate = max(0.0, float(line.rate or 0))
+            kept.append(line)
+        result.lines = kept[:40]
+        result.supplierName = (result.supplierName or "").strip()[:80]
+        result.supplierBillNo = (result.supplierBillNo or "").strip()[:40]
+        logger.info("Purchase extraction complete: %d lines", len(result.lines))
         return result
 
 

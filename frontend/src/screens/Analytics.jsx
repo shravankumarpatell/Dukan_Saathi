@@ -308,6 +308,8 @@ export default function Analytics() {
         <ListCard title="Payment mix is period">
           <Row left="Cash collected" right={money(insights.stats.cashCollected)} />
           <Row left="Online collected" right={money(insights.stats.onlineCollected)} />
+          <Row left="Purchase (cash)" right={money(insights.stats.purchaseCash)} />
+          <Row left="Purchase (online)" right={money(insights.stats.purchaseOnline)} />
           <Row left="Udhari diya" right={money(insights.stats.udhariAdded)} />
           <Row left="Udhari vusool" right={money(insights.stats.udhariCollected)} />
         </ListCard>

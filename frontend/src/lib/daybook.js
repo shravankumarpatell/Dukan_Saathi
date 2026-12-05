@@ -243,6 +243,43 @@ export function buildDailyDaybook({ invoices = [], expenses = [], day = new Date
   const cashCollected = round2(cashIn - cashRefunds);
   const onlineCollected = onlineIn;
 
+  let purchaseCash = 0;
+  let purchaseOnline = 0;
+  const purchases = [];
+  for (const inv of invoices) {
+    if (inv.type !== "purchase") continue;
+    let cash = 0;
+    let online = 0;
+    for (const p of inv.payments || []) {
+      if (!isMoneyInPayment(p)) continue;
+      if (!sameLocalDay(paymentReceivedAt(p, inv), day)) continue;
+      const amt = Number(p.amount) || 0;
+      if ((p.mode || "") === "online") {
+        online += amt;
+        purchaseOnline += amt;
+      } else {
+        cash += amt;
+        purchaseCash += amt;
+      }
+    }
+    const createdToday = sameLocalDay(inv.date, day);
+    if (!createdToday && cash < 0.01 && online < 0.01) continue;
+    purchases.push({
+      id: inv.id,
+      date: inv.date,
+      invoiceNo: inv.invoiceNo,
+      customerName: inv.customerName || "Supplier",
+      customerId: inv.customerId,
+      supplierBillNo: inv.siteNote || "",
+      cash: round2(cash),
+      online: round2(online),
+      pending: createdToday ? round2(Number(inv.amountPending) || 0) : 0,
+      grandTotal: round2(Number(inv.grandTotal) || 0),
+    });
+  }
+  purchaseCash = round2(purchaseCash);
+  purchaseOnline = round2(purchaseOnline);
+
   const udhariAdded = round2(todaySales.reduce((s, i) => s + (Number(i.amountPending) || 0), 0));
   const cashExpenses = round2(todayExp
     .filter((e) => (e.mode || "cash") === "cash")
@@ -251,8 +288,8 @@ export function buildDailyDaybook({ invoices = [], expenses = [], day = new Date
     .filter((e) => (e.mode || "") === "online")
     .reduce((s, e) => s + (Number(e.amount) || 0), 0));
   const expensesTotal = round2(todayExp.reduce((s, e) => s + (Number(e.amount) || 0), 0));
-  const netCash = round2(cashCollected - cashExpenses);
-  const netOnline = round2(onlineCollected - onlineExpenses);
+  const netCash = round2(cashCollected - cashExpenses - purchaseCash);
+  const netOnline = round2(onlineCollected - onlineExpenses - purchaseOnline);
 
   const bills = todaySales.map((i) => {
     const cash = billTimeByMode(i.payments, i, "cash");
@@ -380,6 +417,8 @@ export function buildDailyDaybook({ invoices = [], expenses = [], day = new Date
       expensesTotal,
       cashExpenses,
       onlineExpenses,
+      purchaseCash,
+      purchaseOnline,
       netCash,
       netOnline,
     },
@@ -388,6 +427,7 @@ export function buildDailyDaybook({ invoices = [], expenses = [], day = new Date
     returns,
     vusool,
     converts,
+    purchases,
     expenses: todayExp,
     salesGross,
     returnsTotal,
@@ -489,6 +529,30 @@ export function buildDayActivity(daybook) {
       udhari: 0,
       pdfKind: "convert-receipt",
       convertedTo: c.target,
+    });
+  }
+  for (const p of daybook?.purchases || []) {
+    const paid = round2((Number(p.cash) || 0) + (Number(p.online) || 0));
+    const bits = [];
+    if (p.supplierBillNo) bits.push(p.supplierBillNo);
+    if (p.cash > 0.01) bits.push(`cash ${p.cash}`);
+    if (p.online > 0.01) bits.push(`online ${p.online}`);
+    if (p.pending > 0.5) bits.push(`baaki ${p.pending}`);
+    events.push({
+      kind: "purchase",
+      id: `day-pur-${p.invoiceNo}-${p.date}`,
+      date: p.date,
+      invoiceId: p.id,
+      invoiceNo: p.invoiceNo,
+      customerId: p.customerId,
+      customerName: p.customerName,
+      title: activityPartyTitle(p.customerName),
+      detail: bits.join(" · ") || "Purchase",
+      amount: paid > 0.01 ? paid : round2(Number(p.pending) || 0),
+      sign: paid > 0.01 ? "−" : "",
+      amountKind: paid > 0.01 ? "cash-out" : "neutral",
+      udhari: 0,
+      pdfKind: "invoice",
     });
   }
   for (const e of daybook?.expenses || []) {

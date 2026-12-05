@@ -250,7 +250,18 @@ SQLITE_ANALYST_DDL = [
             ) AS udhari_collected
         FROM payments p
         JOIN invoices i ON i.id = p.invoice_id
-        WHERE p.mode IN ('cash', 'online')
+        WHERE p.mode IN ('cash', 'online') AND i.type = 'sale'
+        GROUP BY p.shop_id, date(COALESCE(p.date, i.date))
+    ),
+    bought AS (
+        SELECT
+            p.shop_id,
+            date(COALESCE(p.date, i.date)) AS d,
+            ROUND(SUM(CASE WHEN p.mode = 'cash' THEN p.amount ELSE 0 END), 2) AS cash_out,
+            ROUND(SUM(CASE WHEN p.mode = 'online' THEN p.amount ELSE 0 END), 2) AS online_out
+        FROM payments p
+        JOIN invoices i ON i.id = p.invoice_id
+        WHERE p.mode IN ('cash', 'online') AND i.type = 'purchase'
         GROUP BY p.shop_id, date(COALESCE(p.date, i.date))
     ),
     expn AS (
@@ -278,13 +289,14 @@ SQLITE_ANALYST_DDL = [
         COALESCE(p.udhari_collected, 0) AS udhari_collected,
         COALESCE(e.cash_expenses, 0) AS cash_expenses,
         COALESCE(e.online_expenses, 0) AS online_expenses,
-        ROUND(COALESCE(p.cash_in, 0) - COALESCE(r.cash_refunds, 0) - COALESCE(e.cash_expenses, 0), 2) AS net_cash,
-        ROUND(COALESCE(p.online_in, 0) - COALESCE(e.online_expenses, 0), 2) AS net_online
+        ROUND(COALESCE(p.cash_in, 0) - COALESCE(r.cash_refunds, 0) - COALESCE(e.cash_expenses, 0) - COALESCE(b.cash_out, 0), 2) AS net_cash,
+        ROUND(COALESCE(p.online_in, 0) - COALESCE(e.online_expenses, 0) - COALESCE(b.online_out, 0), 2) AS net_online
     FROM calendar c
     LEFT JOIN sales s ON s.shop_id = c.shop_id AND s.d = c.d
     LEFT JOIN rets r ON r.shop_id = c.shop_id AND r.d = c.d
     LEFT JOIN pay p ON p.shop_id = c.shop_id AND p.d = c.d
     LEFT JOIN expn e ON e.shop_id = c.shop_id AND e.d = c.d
+    LEFT JOIN bought b ON b.shop_id = c.shop_id AND b.d = c.d
     WHERE c.d IS NOT NULL
     """,
     """

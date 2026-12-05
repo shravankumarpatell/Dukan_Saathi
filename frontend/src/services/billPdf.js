@@ -348,7 +348,11 @@ export function generateBillPDF({ shop, invoice, customer }, output = "bloburl")
   if (shop?.gstEnabled && shop?.gstin) { doc.text("GSTIN: " + shop.gstin, M, ly); ly += 12; }
 
   doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(isReturn ? 190 : 20, isReturn ? 30 : 20, isReturn ? 45 : 20);
-  const title = isReturn ? "RETURN INVOICE" : (shop?.gstEnabled ? "TAX INVOICE" : "INVOICE");
+  const title = isReturn
+    ? "RETURN INVOICE"
+    : draft.type === "purchase"
+      ? "PURCHASE"
+      : (shop?.gstEnabled ? "TAX INVOICE" : "INVOICE");
   doc.text(title, W - M, 54, { align: "right" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(90);
   doc.text("No: " + (draft.invoiceNo || "DRAFT"), W - M, 72, { align: "right" });
@@ -366,7 +370,9 @@ export function generateBillPDF({ shop, invoice, customer }, output = "bloburl")
   doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(30);
   // Party heading follows the role ticked on the bill: contractor/dealer vs customer.
   const isContractor = !!(draft.isContractor ?? customer?.isContractor);
-  const partyHeading = isContractor ? "CONTRACTOR / DEALER" : "BILL TO";
+  const partyHeading = draft.type === "purchase"
+    ? "SUPPLIER"
+    : (isContractor ? "CONTRACTOR / DEALER" : "BILL TO");
   doc.text(partyHeading, M, y);
   doc.setFont("helvetica", "normal"); y += 14; doc.setFontSize(11);
   doc.text(customer?.name || draft.customerName || "Walk-in Customer", M, y);
@@ -374,7 +380,8 @@ export function generateBillPDF({ shop, invoice, customer }, output = "bloburl")
   const phone = customer?.phone || draft.customerPhone;
   if (phone) { y += 12; doc.text("Ph: " + phone, M, y); }
   const site = draft.siteNote || customer?.siteNote;
-  if (isContractor && site) { y += 12; doc.text("Site: " + site, M, y); }
+  if (draft.type === "purchase" && draft.siteNote) { y += 12; doc.text("Their bill: " + draft.siteNote, M, y); }
+  else if (isContractor && site) { y += 12; doc.text("Site: " + site, M, y); }
   if (draft.vehicleNo) { y += 12; doc.text("Vehicle: " + draft.vehicleNo, M, y); }
   y += 12;
 
@@ -705,6 +712,7 @@ export function generateDailySummaryPDF(
     stats,
     sales,
     expenses,
+    purchases,
     bills,
     returns,
     vusool,
@@ -774,6 +782,8 @@ export function generateDailySummaryPDF(
     ["Credit convert (udhari)", num(s.convertUdhari ?? 0)],
     ["Cash Expenses", num(s.cashExpenses ?? 0)],
     ["Online Expenses", num(s.onlineExpenses ?? 0)],
+    ["Purchase (cash)", num(s.purchaseCash ?? 0)],
+    ["Purchase (online)", num(s.purchaseOnline ?? 0)],
     ["Net Cash Position", num(s.netCash)],
     ["Net Online Position", num(s.netOnline ?? 0)],
   ];
@@ -858,6 +868,21 @@ export function generateDailySummaryPDF(
       c.customerName || "Walk-in",
       c.detail || "-",
       num(c.amount),
+    ]),
+    col5,
+  );
+
+  y = drawSection(
+    "Purchases",
+    [180, 83, 9],
+    y,
+    ["Time", "Our no.", "Supplier", "Their bill / payment", { content: "Paid", styles: { halign: "right" } }],
+    (purchases || []).map((p) => [
+      fmtTime(p.date),
+      p.invoiceNo || "-",
+      p.customerName || "Supplier",
+      [p.supplierBillNo, p.cash > 0.01 ? "cash" : "", p.online > 0.01 ? "online" : ""].filter(Boolean).join(" · ") || "-",
+      num((Number(p.cash) || 0) + (Number(p.online) || 0)),
     ]),
     col5,
   );

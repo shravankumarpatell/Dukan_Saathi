@@ -37,6 +37,8 @@ export function emptyStats() {
     expensesTotal: 0,
     cashExpenses: 0,
     onlineExpenses: 0,
+    purchaseCash: 0,
+    purchaseOnline: 0,
     netCash: 0,
     netOnline: 0,
     salesGross: 0,

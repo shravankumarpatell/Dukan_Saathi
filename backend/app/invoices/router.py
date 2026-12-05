@@ -113,7 +113,7 @@ async def create_bill(
         product = products_by_id[pid]
         pdata = product_dict(product)
         available = stock_on_hand(pdata)
-        if consumed > available + 1e-6:
+        if consumed > available + 1e-6 and not shop.allow_negative_stock:
             u = unit_short(pdata.get("unit") or "box")
             raise InsufficientStockError(
                 product.name or str(pid),
@@ -259,7 +259,8 @@ async def create_bill(
         product = products_by_id[pid]
         pdata = product_dict(product)
         consumed = line_consumed_qty(item, pdata)
-        patch = compute_stock_after_qty(pdata, -consumed)
+        keep_negative = bool(shop.allow_negative_stock) or stock_on_hand(pdata) < -1e-9
+        patch = compute_stock_after_qty(pdata, -consumed, allow_negative=keep_negative)
         product.stock_qty = patch["stockQty"]
         change = -consumed
         reason = "sale"

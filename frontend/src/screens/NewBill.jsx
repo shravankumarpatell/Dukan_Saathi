@@ -23,7 +23,7 @@ import { isTextEntry, previousTextField } from "@/lib/keepFieldFocus";
 import { sanitizeNumber } from "@/components/NumberInput";
 import {
   isBoxUnit, qtyFieldLabel, rateSuffix, productMetaLine, unitKindLabel, unitKindChipClass,
-  stockAvailQty, clampSaleQtyFields, formatAvailLabel, lineSoldQty,
+  stockAvailQty, stockOnHand, clampSaleQtyFields, formatAvailLabel, formatStockLabel, lineSoldQty,
   derivedSqftRateLabel, isSlabProduct,
 } from "@/lib/units";
 import { allowedUnitsOf, UNITS, usesPieceStock } from "@/lib/uom";
@@ -74,6 +74,7 @@ function isRestorableFocusId(id) {
 
 export default function NewBill() {
   const { products, customers, invoices, shop, commitBill } = useApp();
+  const allowNegativeStock = !!shop?.allowNegativeStock;
   const quickCreate = useQuickCreate();
   const saved = useRef(loadDraft());
   const s = saved.current;
@@ -286,7 +287,7 @@ export default function NewBill() {
   // Picking a product opens the details popup; the caret returns to the search
   // box afterwards so the next item can be typed straight away.
   const pickProduct = (p) => {
-    if (!isSlabProduct(p) && items.some((it) => it.productId === p.id)) {
+    if (items.some((it) => it.productId === p.id)) {
       toast.error("Ye item pehle se add hai");
       return focusSearch();
     }
@@ -296,7 +297,9 @@ export default function NewBill() {
   const addItemWithDetails = (p, d) => {
     const lineUnit = d.unit || p.unit || "box";
     const tileLine = isBoxUnit({ unit: lineUnit });
-    setItems((prev) => [...prev, {
+    setItems((prev) => {
+      if (prev.some((it) => it.productId === p.id)) return prev;
+      return [...prev, {
       productId: p.id, name: p.name,
       qty: d.qty, pieces: tileLine ? d.pieces : "",
       unit: lineUnit,
@@ -307,7 +310,8 @@ export default function NewBill() {
       rate: d.rate,
       piecesPerBox: Number(p.piecesPerBox) || 1,
       size: p.size || "",
-    }]);
+    }];
+    });
     setDetailsFor(null);
     focusSearch();
   };
@@ -479,6 +483,7 @@ export default function NewBill() {
       field,
       raw,
       availPieces: usesPieceStock(p) ? availPU * (Number(p.piecesPerBox) || 1) : availPU,
+      limitStock: !allowNegativeStock,
     });
     updItem(i, {
       qty: next.qty,
@@ -680,7 +685,8 @@ export default function NewBill() {
             </label>
             <ProductSearch ref={searchRef} products={products} invoices={invoices} onPick={pickProduct}
               onCreateNew={createItemOnTheFly}
-              disabledIds={items.filter((it) => !isSlabProduct(it)).map((it) => it.productId)} />
+              includeOutOfStock={allowNegativeStock}
+              disabledIds={items.map((it) => it.productId)} />
 
             <button
               ref={cartBtnRef}
@@ -886,6 +892,7 @@ export default function NewBill() {
             ? items.filter((it) => it.productId === detailsFor.id).reduce((s, it) => s + lineSoldQty(it, detailsFor), 0)
             : 0
         }
+        allowNegativeStock={allowNegativeStock}
         onClose={() => { setDetailsFor(null); focusSearch(); }}
         onAdd={(d) => addItemWithDetails(detailsFor, d)}
       />
@@ -903,6 +910,7 @@ export default function NewBill() {
         onSave={save}
         onPreview={preview}
         onRequestClear={requestClear}
+        limitStock={!allowNegativeStock}
         saving={saving}
       />
 
@@ -938,20 +946,22 @@ export default function NewBill() {
 // fields and the last Enter adds the line; NewBill then puts the caret back in
 // the search box for the next item. On sales, Box/Pcs are clamped to stock.
 // Tiles: Alt+Q opens the sq-ft calculator and fills Box/Pcs.
-function ItemDetailsDialog({ product, type, reservedPieces = 0, onClose, onAdd }) {
+function ItemDetailsDialog({ product, type, reservedPieces = 0, allowNegativeStock = false, onClose, onAdd }) {
   const [qty, setQty] = useState("");
   const [pieces, setPieces] = useState("");
   const [rate, setRate] = useState("");
   const [lineUnit, setLineUnit] = useState("");
   const [sqftOpen, setSqftOpen] = useState(false);
+  const [overStock, setOverStock] = useState(false);
   const rateRef = useRef(null);
   const ignoreDismissRef = useRef(false);
   const open = useVisibleOpen(!!product);
-  const limitStock = true;
+  const limitStock = !allowNegativeStock;
 
   useEffect(() => {
     if (!product) return;
     setQty(""); setPieces("");
+    setOverStock(false);
     setSqftOpen(false);
     setLineUnit(product.unit || "box");
     setRate(product.sellPrice > 0 ? String(product.sellPrice) : "");
@@ -967,40 +977,64 @@ function ItemDetailsDialog({ product, type, reservedPieces = 0, onClose, onAdd }
   const availPieces = product && usesPieceStock(product) ? availPU * ppb : availPU;
   const availLabel = product ? formatAvailLabel(product, availPieces, unit) : "";
 
+  const lineAsked = useCallback((nextQty, nextPieces) => {
+    if (!product) return 0;
+    return lineSoldQty({
+      qty: nextQty,
+      pieces: tile ? nextPieces : 0,
+      unit,
+      piecesPerBox: ppb,
+      productUnit: product.unit,
+      packQty: product.packQty,
+      size: product.size,
+    }, product);
+  }, [product, tile, unit, ppb]);
+
   const setQtyField = useCallback((field, raw) => {
-    if (!product || !limitStock) {
-      const cleaned = sanitizeNumber(raw);
-      if (field === "qty") setQty(cleaned);
-      else setPieces(cleaned);
+    if (!product) return;
+    const uncapped = clampSaleQtyFields({
+      product, qty, pieces, field, raw, availPieces, lineUnit: unit, limitStock: false,
+    });
+    const asked = lineAsked(
+      field === "qty" ? uncapped.qty : qty,
+      field === "pieces" ? uncapped.pieces : pieces,
+    );
+    const started = Number(uncapped.qty) > 0 || Number(uncapped.pieces) > 0;
+    setOverStock(started && asked > availPU + 1e-6);
+    if (!limitStock) {
+      setQty(uncapped.qty);
+      setPieces(uncapped.pieces);
       return;
     }
     const next = clampSaleQtyFields({
-      product, qty, pieces, field, raw, availPieces, lineUnit: unit,
+      product, qty, pieces, field, raw, availPieces, lineUnit: unit, limitStock: true,
     });
     setQty(next.qty);
     setPieces(next.pieces);
-  }, [product, limitStock, qty, pieces, availPieces, unit]);
+  }, [product, limitStock, qty, pieces, availPieces, unit, availPU, lineAsked]);
 
   const applySqft = useCallback((res) => {
     if (!product) return;
     let nextQty = String(res.boxesNeeded);
     let nextPcs = String(res.loosePieces);
-    const wanted = (Number(res.boxesNeeded) || 0) * ppb + (Number(res.loosePieces) || 0);
-    if (limitStock) {
+    const askedBoxes = lineAsked(nextQty, nextPcs);
+    const over = askedBoxes > availPU + 1e-6;
+    if (limitStock && over) {
       const afterBoxes = clampSaleQtyFields({
-        product, qty: "0", pieces: "0", field: "qty", raw: nextQty, availPieces,
+        product, qty: "0", pieces: "0", field: "qty", raw: nextQty, availPieces, limitStock,
       });
       const afterPcs = clampSaleQtyFields({
-        product, qty: afterBoxes.qty, pieces: "0", field: "pieces", raw: nextPcs, availPieces,
+        product, qty: afterBoxes.qty, pieces: "0", field: "pieces", raw: nextPcs, availPieces, limitStock,
       });
       nextQty = afterPcs.qty;
       nextPcs = afterPcs.pieces;
-      const got = (Number(nextQty) || 0) * ppb + (Number(nextPcs) || 0);
-      if (got < wanted) toast.error(`Stock sirf ${availLabel} hai — sq-ft qty adjust hui`);
-      else toast.success(`${nextQty} box + ${nextPcs || 0} pc (${res.tilesNeeded} tiles)`);
+      toast.error(`Stock sirf ${availLabel} hai — sq-ft qty adjust hui`);
+    } else if (over) {
+      toast.message(`Stock se zyada. Bacha hua ${availLabel}.`);
     } else {
       toast.success(`${nextQty} box + ${nextPcs || 0} pc (${res.tilesNeeded} tiles)`);
     }
+    setOverStock(over);
     setQty(nextQty);
     setPieces(nextPcs);
     ignoreDismissRef.current = true;
@@ -1011,7 +1045,7 @@ function ItemDetailsDialog({ product, type, reservedPieces = 0, onClose, onAdd }
       rateRef.current?.focus();
       ignoreDismissRef.current = false;
     }, 280);
-  }, [product, ppb, limitStock, availPieces, availLabel]);
+  }, [product, limitStock, availPieces, availLabel, lineAsked, availPU]);
 
   const submit = useCallback(() => {
     if (!product) return;
@@ -1066,7 +1100,10 @@ function ItemDetailsDialog({ product, type, reservedPieces = 0, onClose, onAdd }
     packQty: product.packQty,
     size: product.size,
   });
-  const stockEmpty = limitStock && availPU <= 0;
+  const onHand = product ? stockOnHand(product) : 0;
+  const noneLeft = availPU <= 1e-6 && onHand >= -1e-9;
+  const stockEmpty = limitStock && noneLeft;
+  const stockText = onHand < 0 ? formatStockLabel(product) : availLabel;
   const sqftHint = derivedSqftRateLabel(product, rate);
   const sqftItem = {
     name: product.name,
@@ -1102,16 +1139,14 @@ function ItemDetailsDialog({ product, type, reservedPieces = 0, onClose, onAdd }
             <DialogTitle className="flex flex-wrap items-center gap-2 pr-8 text-left text-ink">
               {product.name}
               <span className={unitKindChipClass(product)}>{unitKindLabel(product)}</span>
-              {limitStock && (
-                <span
-                  data-testid="detail-stock-remaining"
-                  className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
-                    stockEmpty ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-800"
-                  }`}
-                >
-                  Stock {availLabel}{stockEmpty ? " · khatam" : ""}
-                </span>
-              )}
+              <span
+                data-testid="detail-stock-remaining"
+                className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                  stockEmpty || onHand < 0 ? "bg-rose-50 text-rose-700" : overStock ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"
+                }`}
+              >
+                Stock {stockText}{noneLeft ? " · khatam" : ""}
+              </span>
             </DialogTitle>
             <p className="text-xs text-slate-500">{productMetaLine(product)}</p>
           </DialogHeader>
@@ -1122,7 +1157,7 @@ function ItemDetailsDialog({ product, type, reservedPieces = 0, onClose, onAdd }
                   label="Bill unit"
                   testPrefix="detail-unit"
                   value={unit}
-                  onChange={(code) => { setLineUnit(code); setQty(""); setPieces(""); }}
+                  onChange={(code) => { setLineUnit(code); setQty(""); setPieces(""); setOverStock(false); }}
                   className={
                     allowed.length >= 4 ? "grid grid-cols-4 gap-1.5"
                       : allowed.length === 3 ? "grid grid-cols-3 gap-1.5"
@@ -1152,6 +1187,16 @@ function ItemDetailsDialog({ product, type, reservedPieces = 0, onClose, onAdd }
             </div>
             </div>
             {sqftHint && <p className="text-xs text-slate-500">{sqftHint}</p>}
+            {overStock && (
+              <p
+                data-testid="detail-over-stock"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900"
+              >
+                {allowNegativeStock
+                  ? `Qty stock se zyada hai. Bacha hua ${stockText}. Stock minus mein chala jayega.`
+                  : `Stock sirf ${stockText} hai.`}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <div className="flex min-w-0 flex-1 items-center justify-between rounded-xl bg-mint-soft px-3 py-2">

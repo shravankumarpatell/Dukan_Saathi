@@ -2,6 +2,7 @@ import {
   UNIT_BOX, UNIT_PIECE,
   applyCatalogCategoryChange, applyCatalogUnitChange, normalizeProductUnitFields, productMetaLine,
   isTileOnlyCatalogField, unitKindChipClass, CONTRACTOR_CHIP, formatQtyLabel,
+  allowsDecimalQty, clampSaleQtyFields,
   catalogShowsSize, catalogShowsPpb, isSlabProduct,
 } from "./units";
 import { itemAmount } from "./calc";
@@ -116,5 +117,42 @@ describe("applyCatalogCategoryChange", () => {
     expect(next.category).toBe("engineered_stone");
     expect(next.unit).toBe("sqft");
     expect(next.allowedUnits).toEqual(["sqft", "sqm"]);
+  });
+});
+
+describe("decimal qty", () => {
+  it("keeps fractions for area, length, weight, and volume", () => {
+    expect(allowsDecimalQty("sqft")).toBe(true);
+    expect(allowsDecimalQty("mtr")).toBe(true);
+    expect(allowsDecimalQty("kg")).toBe(true);
+    expect(allowsDecimalQty("litre")).toBe(true);
+    expect(allowsDecimalQty("piece")).toBe(false);
+    expect(allowsDecimalQty("box")).toBe(false);
+    expect(allowsDecimalQty("bag")).toBe(false);
+  });
+
+  it("lets a stone line keep 140.5 sq.ft while typing", () => {
+    const product = { unit: "sqft", stockQty: 500 };
+    const typed = clampSaleQtyFields({
+      product, qty: "140", pieces: "", field: "qty", raw: "140.", availPieces: 500, lineUnit: "sqft",
+    });
+    expect(typed.qty).toBe("140.");
+    const done = clampSaleQtyFields({
+      product, qty: "140.", pieces: "", field: "qty", raw: "140.5", availPieces: 500, lineUnit: "sqft",
+    });
+    expect(done.qty).toBe("140.5");
+  });
+
+  it("keeps piece and bag quantities whole", () => {
+    const piece = clampSaleQtyFields({
+      product: { unit: "piece", stockQty: 20 },
+      qty: "", pieces: "", field: "qty", raw: "3.5", availPieces: 20, lineUnit: "piece",
+    });
+    expect(piece.qty).toBe("3");
+    const bag = clampSaleQtyFields({
+      product: { unit: "bag", stockQty: 10, packQty: 20 },
+      qty: "", pieces: "", field: "qty", raw: "2.8", availPieces: 10, lineUnit: "bag",
+    });
+    expect(bag.qty).toBe("2");
   });
 });

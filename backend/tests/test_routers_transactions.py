@@ -157,6 +157,49 @@ class TestInvoiceCreation:
         stock = _get_product(client, headers, product["id"])
         assert stock["stockQty"] == 1
 
+    def test_negative_stock_when_shop_allows_it(self, client):
+        headers, _ = auth_header()
+        _create_shop(client, headers)
+        product = _create_product(client, headers, stockQty=1)
+        off = client.put("/api/shops/me", json={"allowNegativeStock": False}, headers=headers)
+        assert off.status_code == 200
+        assert off.json()["allowNegativeStock"] is False
+        blocked = client.post("/api/invoices", json={
+            "type": "sale",
+            "items": [{
+                "productId": product["id"],
+                "name": product["name"],
+                "qty": 3,
+                "pieces": 0,
+                "unit": "piece",
+                "rate": 100,
+                "piecesPerBox": 1,
+            }],
+            "gstEnabled": False,
+            "payments": [],
+        }, headers=headers)
+        assert blocked.status_code == 422
+        on = client.put("/api/shops/me", json={"allowNegativeStock": True}, headers=headers)
+        assert on.status_code == 200
+        assert on.json()["allowNegativeStock"] is True
+        sold = client.post("/api/invoices", json={
+            "type": "sale",
+            "items": [{
+                "productId": product["id"],
+                "name": product["name"],
+                "qty": 3,
+                "pieces": 0,
+                "unit": "piece",
+                "rate": 100,
+                "piecesPerBox": 1,
+            }],
+            "gstEnabled": False,
+            "payments": [],
+        }, headers=headers)
+        assert sold.status_code == 201, sold.text
+        stock = _get_product(client, headers, product["id"])
+        assert stock["stockQty"] == -2
+
 
 class TestReturnSettlements:
     def test_cash_return_restores_stock(self, client):

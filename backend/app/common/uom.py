@@ -109,6 +109,11 @@ def unit_kind(code: str) -> str:
     return (u or UNITS["piece"])["kind"]
 
 
+def allows_decimal_qty(unit) -> bool:
+    """Area, length, weight, and volume can be sold in fractions. Pieces and packs stay whole."""
+    return unit_kind(unit or "box") in ("area", "length", "mass", "volume")
+
+
 def unit_label(code: str) -> str:
     u = UNITS.get(normalize_unit_code(code, default="piece"))
     return (u or {"label": code})["label"]

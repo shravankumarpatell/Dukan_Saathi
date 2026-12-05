@@ -73,7 +73,7 @@ const STOCK_TRACKS =
   "flex items-center gap-x-2 px-3 lg:grid lg:grid-cols-[minmax(0,1.5fr)_5.75rem_6.5rem_5.5rem_4.25rem_5.75rem_5.5rem] lg:gap-x-3";
 
 export default function Inventory() {
-  const { products, updateProduct } = useApp();
+  const { products, updateProduct, shop } = useApp();
   const [params, setParams] = useOwnedSearchParams();
   const navigate = useNavigate();
   const quickCreate = useQuickCreate();
@@ -482,7 +482,7 @@ function EditProductDialog({ form, setForm, setUnit, setCategory, onSave, onClos
                 {key === "size" ? (
                   <TileSizeSelect testId="pf-size" value={form.size} onChange={(v) => setForm({ ...form, size: v })} />
                 ) : NUMERIC.includes(key) ? (
-                  <NumberInput data-testid={`pf-${key}`} value={form[key]} onChange={(v) => setForm({ ...form, [key]: v })} className="ds-field text-right tabular-nums" />
+                  <NumberInput data-testid={`pf-${key}`} value={form[key]} allowNegative={key === "stockQty" && !!shop?.allowNegativeStock} onChange={(v) => setForm({ ...form, [key]: v })} className="ds-field text-right tabular-nums" />
                 ) : (
                   <input data-testid={`pf-${key}`} value={form[key] ?? ""} onChange={(e) => setForm({ ...form, [key]: e.target.value })} className="ds-field" />
                 )}

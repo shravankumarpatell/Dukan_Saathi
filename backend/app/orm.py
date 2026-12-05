@@ -50,6 +50,7 @@ class Shop(Base):
     address: Mapped[str] = mapped_column(Text, default="")
     gst_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     gstin: Mapped[str] = mapped_column(Text, default="")
+    allow_negative_stock: Mapped[bool] = mapped_column(Boolean, default=False)
     invoice_seq: Mapped[int] = mapped_column(Integer, default=1)
     chat_privacy_mode: Mapped[str] = mapped_column(Text, default="strict")
     created_at: Mapped[datetime] = mapped_column(
@@ -181,7 +182,9 @@ class InvoiceItem(Base):
         Uuid, ForeignKey("invoices.id", ondelete="CASCADE")
     )
     line_no: Mapped[int] = mapped_column(Integer, default=0)
-    product_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("products.id"))
+    product_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("products.id"), nullable=True
+    )
     name: Mapped[str] = mapped_column(Text, default="")
     qty: Mapped[float] = mapped_column(Numeric(12, 4), default=0)
     pieces: Mapped[float] = mapped_column(Numeric(12, 4), default=0)

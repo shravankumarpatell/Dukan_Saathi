@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.calc import round2
-from app.common.errors import NotFoundError
+from app.common.errors import NotFoundError, ValidationError
 from app.common.tile_sizes import normalize_tile_size
 from app.common.uom import (
     UNIT_CODE_SET,
@@ -30,6 +30,17 @@ from app.products.models import (
 from app.shops.router import _get_or_create_shop
 
 router = APIRouter(prefix="/products", tags=["products"])
+
+
+def _guard_negative_stock(shop, qty, previous=None) -> None:
+    """Manual stock edits can go below zero only when the shop setting is on."""
+    if qty is None or float(qty) >= -1e-9:
+        return
+    if shop.allow_negative_stock:
+        return
+    if previous is not None and float(qty) >= float(previous) - 1e-9:
+        return
+    raise ValidationError("Negative stock band hai. Settings mein on karein.")
 
 
 def _normalize_unit_fields(data: dict, existing: Optional[dict] = None) -> dict:
@@ -145,6 +156,7 @@ async def create_product(
     """Create a product on the fly — used by the quick-add flow while billing."""
     shop = await _get_or_create_shop(session, user)
     data = body.model_dump()
+    _guard_negative_stock(shop, data.get("stockQty"))
     _normalize_unit_fields(data)
     product = Product(shop_id=shop.id)
     _apply_fields(product, data)
@@ -176,13 +188,15 @@ async def update_product(
     session: AsyncSession = Depends(get_session),
 ):
     """Update a product. Only provided fields are changed."""
-    shop_id = shop_uuid(user.uid)
+    shop = await _get_or_create_shop(session, user)
     pid = parse_uuid(product_id, "Product")
     product = await session.get(Product, pid)
-    if product is None or product.shop_id != shop_id:
+    if product is None or product.shop_id != shop.id:
         raise NotFoundError("Product", product_id)
 
     patch = {k: v for k, v in body.model_dump().items() if v is not None}
+    if "stockQty" in patch:
+        _guard_negative_stock(shop, patch["stockQty"], previous=money(product.stock_qty))
     existing = product_dict(product)
     _normalize_unit_fields(patch, existing)
     _apply_fields(product, patch)

@@ -25,7 +25,7 @@ class ProductCreate(BaseModel):
     piecesPerBox: int = Field(default=1, ge=1)
     packQty: float = Field(default=1, gt=0)
     sellPrice: float = Field(default=0, ge=0)
-    stockQty: float = Field(default=0, ge=0)
+    stockQty: float = Field(default=0)
     lowStockThreshold: int = Field(default=10, ge=0)
 
     @field_validator("unit", mode="before")
@@ -57,7 +57,7 @@ class ProductUpdate(BaseModel):
     piecesPerBox: Optional[int] = Field(default=None, ge=1)
     packQty: Optional[float] = Field(default=None, gt=0)
     sellPrice: Optional[float] = Field(default=None, ge=0)
-    stockQty: Optional[float] = Field(default=None, ge=0)
+    stockQty: Optional[float] = None
     lowStockThreshold: Optional[int] = Field(default=None, ge=0)
 
     @field_validator("unit", mode="before")

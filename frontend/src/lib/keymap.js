@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Package, Undo2, Bot, Plus, Ruler,
-  ReceiptText, Users, Upload, BarChart3, Settings,
+  ReceiptText, Users, Upload, BarChart3, Settings, ShoppingBag,
 } from "lucide-react";
 
 /**
@@ -36,6 +36,7 @@ export const SCOPES = {
   RETURNS: "page:returns",
   HISTORY: "page:history",
   BULK: "page:bulk",
+  PURCHASE: "page:purchase",
   SLAB: "page:slab",
   ANALYTICS: "page:analytics",
   SETTINGS: "page:settings",
@@ -59,6 +60,7 @@ export const KEYS = {
   gotoHistory: "F4",
   gotoReturns: "alt+r",
   gotoBulk: "alt+n",
+  gotoPurchase: "alt+b",
   gotoSlab: "alt+l",
   gotoCustomers: "alt+u",
   gotoChat: "alt+a",
@@ -98,6 +100,7 @@ export const NAV_ITEMS = [
   { to: "/slab", label: "Slab Estimate", icon: Ruler, keys: KEYS.gotoSlab, keywords: "slab stone marble granite naap estimate paththar sheet" },
   { to: "/returns", label: "Returns", icon: Undo2, keys: KEYS.gotoReturns, keywords: "return refund wapas store credit" },
   { to: "/bulk", label: "Add Stock", icon: Upload, keys: KEYS.gotoBulk, keywords: "bulk upload intake supplier maal" },
+  { to: "/purchase", label: "Purchase", icon: ShoppingBag, keys: KEYS.gotoPurchase, keywords: "purchase kharida supplier invoice maal paise" },
   { to: "/customers", label: "Udhari & Customers", icon: Users, keys: KEYS.gotoCustomers, keywords: "udhari credit grahak party ledger customers" },
   { to: "/chat", label: "AI Saathi", icon: Bot, keys: KEYS.gotoChat, keywords: "chat ai help sawal saathi analyst munim hisaab" },
   { to: "/analytics", label: "Analytics", icon: BarChart3, keys: KEYS.gotoAnalytics, keywords: "reports charts revenue top sellers kamai karcha monthly yearly daily" },
@@ -126,6 +129,7 @@ export const SHORTCUT_GUIDE = [
       { keys: KEYS.gotoHistory, label: "Bill history" },
       { keys: KEYS.gotoReturns, label: "Returns" },
       { keys: KEYS.gotoBulk, label: "Add stock (bulk)" },
+      { keys: KEYS.gotoPurchase, label: "Purchase bill" },
       { keys: KEYS.gotoCustomers, label: "Udhari & Customers" },
       { keys: KEYS.gotoChat, label: "AI Saathi" },
       { keys: KEYS.gotoAnalytics, label: "Analytics" },

@@ -24,6 +24,7 @@ from app.common.calc import (
     remaining_returnable_by_product,
     round2,
     settlement_label_from_detail,
+    stock_on_hand,
 )
 from app.common.errors import NotFoundError, ValidationError
 from app.db import get_session
@@ -339,7 +340,8 @@ async def create_return(
         enriched = enrich_line(item.model_dump(), pdata)
         add_qty = line_consumed_qty(enriched, pdata)
         if add_qty > 0:
-            patch = compute_stock_after_qty(pdata, add_qty)
+            keep_negative = bool(shop.allow_negative_stock) or stock_on_hand(pdata) < -1e-9
+            patch = compute_stock_after_qty(pdata, add_qty, allow_negative=keep_negative)
             product.stock_qty = patch["stockQty"]
             session.add(
                 StockLedger(

@@ -18,6 +18,7 @@ function shopToForm(shop) {
     address: shop?.address || "",
     gstEnabled: shop?.gstEnabled ?? true,
     gstin: shop?.gstin || "",
+    allowNegativeStock: !!shop?.allowNegativeStock,
   };
 }
 
@@ -151,6 +152,21 @@ export default function Settings({ isOnboarding = false }) {
           GST invoicing enabled (default 18%)
           {editing && <Kbd keys={KEYS.toggleCheckbox} />}
         </label>
+
+        <label className={`flex items-center gap-2 text-sm ${editing ? "text-slate-700" : "text-slate-500"}`}>
+          <input
+            data-testid="set-negative-stock"
+            type="checkbox"
+            checked={!!form.allowNegativeStock}
+            disabled={!editing}
+            onChange={(e) => setForm({ ...form, allowNegativeStock: e.target.checked })}
+          />
+          Allow negative stock
+          {editing && <Kbd keys={KEYS.toggleCheckbox} />}
+        </label>
+        <p className="text-xs text-slate-500">
+          Off: a bill cannot sell more than what is in stock. On: stock can go below zero.
+        </p>
 
         <div>
           <label className={`text-xs font-semibold ${gstinEditable ? "text-slate-600" : "text-slate-400"}`}>
