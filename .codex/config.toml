@@ -1,9 +1,0 @@
-[mcp_servers.stitch]
-command = "npx"
-args = [
-    "-y",
-    "@keeponfirst/kof-stitch-mcp",
-]
-
-[mcp_servers.stitch.env]
-GOOGLE_CLOUD_PROJECT = "dukansaathi-4752"
